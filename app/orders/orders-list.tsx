@@ -5,7 +5,7 @@ import { useState } from "react";
 import { formatPrice } from "@/lib/catalog";
 import { formatDateTime, orderApi } from "@/lib/shop";
 import { useAsync } from "@/lib/use-async";
-import { OrderStatusBadge } from "@/components/order-ui";
+import { OrderStatusBadge, PaymentStatusBadge } from "@/components/order-ui";
 import { Alert, EmptyState, Pagination, RemoteImage } from "@/components/ui";
 
 export function OrdersList() {
@@ -43,7 +43,13 @@ export function OrdersList() {
                   <p className="font-semibold">Đơn {o.code}</p>
                   <p className="text-sm text-muted">{formatDateTime(o.createdAt)}</p>
                 </div>
-                <OrderStatusBadge status={o.status} />
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* List rows carry no paymentMethod, so PENDING is ambiguous (COD vs VNPay) — only show clear states. */}
+                  {(o.paymentStatus === "PAID" || o.paymentStatus === "FAILED" || o.paymentStatus === "REFUNDED") && (
+                    <PaymentStatusBadge status={o.paymentStatus} />
+                  )}
+                  <OrderStatusBadge status={o.status} />
+                </div>
               </div>
               {o.items.length > 0 && (
                 <div className="mt-3 flex items-center gap-2">

@@ -6,7 +6,7 @@ import { formatPrice } from "@/lib/catalog";
 import { formatDateTime, ORDER_STATUS, orderApi } from "@/lib/shop";
 import type { OrderStatus } from "@/lib/shop";
 import { useAsync } from "@/lib/use-async";
-import { OrderStatusBadge } from "@/components/order-ui";
+import { OrderStatusBadge, PaymentStatusBadge } from "@/components/order-ui";
 import { Alert, EmptyState, Pagination } from "@/components/ui";
 import { PageHeader } from "../admin-shell";
 import { Table, Td, Th } from "../table";
@@ -52,6 +52,7 @@ export function OrdersManager() {
               <Th>Khách hàng</Th>
               <Th>Ngày đặt</Th>
               <Th className="text-right">Tổng tiền</Th>
+              <Th>Thanh toán</Th>
               <Th>Trạng thái</Th>
               <Th />
             </tr>
@@ -73,6 +74,10 @@ export function OrdersManager() {
                 </Td>
                 <Td className="whitespace-nowrap text-muted">{formatDateTime(o.createdAt)}</Td>
                 <Td className="whitespace-nowrap text-right font-semibold tabular-nums">{formatPrice(o.total)}</Td>
+                <Td>
+                  {o.paymentMethod && <p className="mb-1 text-xs font-semibold">{o.paymentMethod}</p>}
+                  {o.paymentStatus ? <PaymentStatusBadge status={o.paymentStatus} /> : "—"}
+                </Td>
                 <Td>
                   <OrderStatusBadge status={o.status} />
                 </Td>

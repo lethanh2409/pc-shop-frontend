@@ -29,13 +29,42 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   CANCELLED: [],
 };
 
-export const PAYMENT_METHOD: Record<string, string> = { COD: "Thanh toán khi nhận hàng (COD)" };
-export const PAYMENT_STATUS: Record<string, string> = {
-  UNPAID: "Chưa thanh toán",
-  PENDING: "Chưa thanh toán",
-  PAID: "Đã thanh toán",
-  REFUNDED: "Đã hoàn tiền",
+export type PaymentMethod = "COD" | "VNPAY";
+
+export const PAYMENT_METHOD: Record<string, string> = {
+  COD: "Thanh toán khi nhận hàng (COD)",
+  VNPAY: "VNPay (thẻ ATM, Visa/Master, QR)",
 };
+export const PAYMENT_STATUS: Record<string, { label: string; className: string }> = {
+  UNPAID: { label: "Chưa thanh toán", className: "bg-muted/15 text-muted" },
+  PENDING: { label: "Chưa thanh toán", className: "bg-amber-500/15 text-amber-600 dark:text-amber-400" },
+  PAID: { label: "Đã thanh toán", className: "bg-success/15 text-success" },
+  FAILED: { label: "Thanh toán lỗi", className: "bg-danger/15 text-danger" },
+  REFUNDED: { label: "Đã hoàn tiền", className: "bg-violet-500/15 text-violet-600 dark:text-violet-400" },
+};
+
+/** Unpaid VNPay orders are auto-cancelled after this many minutes. */
+export const VNPAY_PAY_WINDOW_MIN = 30;
+
+/** VNPay vnp_ResponseCode → message for the customer. */
+export const VNPAY_RESPONSE: Record<string, string> = {
+  "00": "Giao dịch thành công.",
+  "07": "Giao dịch bị nghi ngờ gian lận.",
+  "09": "Thẻ/tài khoản chưa đăng ký Internet Banking.",
+  "10": "Xác thực thông tin thẻ/tài khoản sai quá 3 lần.",
+  "11": "Hết thời gian chờ thanh toán.",
+  "12": "Thẻ/tài khoản bị khoá.",
+  "13": "Nhập sai mật khẩu xác thực (OTP).",
+  "24": "Bạn đã huỷ giao dịch.",
+  "51": "Tài khoản không đủ số dư.",
+  "65": "Tài khoản đã vượt quá hạn mức giao dịch trong ngày.",
+  "75": "Ngân hàng thanh toán đang bảo trì.",
+  "79": "Nhập sai mật khẩu thanh toán quá số lần quy định.",
+};
+
+/** The customer can (re)start an online payment for this order. */
+export const canPayOnline = (o: Order) =>
+  o.paymentMethod === "VNPAY" && o.status === "NEW" && (o.paymentStatus === "PENDING" || o.paymentStatus === "FAILED");
 
 // ---- types -----------------------------------------------------------------
 
@@ -118,7 +147,21 @@ export interface CheckoutRequest {
   address?: string;
   note?: string;
   couponCode?: string;
-  paymentMethod: "COD";
+  paymentMethod: PaymentMethod;
+}
+
+export interface VnpayLink {
+  orderId: number;
+  txnRef: string;
+  paymentUrl: string;
+  expiresAt?: string;
+}
+
+export interface VnpayResult {
+  orderId: number;
+  txnRef?: string;
+  paid: boolean;
+  responseCode?: string;
 }
 
 // ---- normalizers -----------------------------------------------------------
@@ -266,6 +309,13 @@ export const orderApi = {
       body: { status, ...(note ? { note } : {}) },
       auth: true,
     }),
+};
+
+export const paymentApi = {
+  /** Same link is returned while it is still valid, so retrying never double-charges. */
+  vnpayLink: (orderId: number) => api<VnpayLink>(`/orders/${orderId}/payments/vnpay`, { method: "POST", auth: true }),
+  /** Forward VNPay's return query string untouched — the server verifies its signature. */
+  vnpayReturn: (search: string) => api<VnpayResult>(`/payments/vnpay/return${search.startsWith("?") ? search : `?${search}`}`),
 };
 
 export const inventoryApi = {

@@ -14,6 +14,15 @@ export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   );
 }
 
+export function PaymentStatusBadge({ status }: { status: string }) {
+  const meta = PAYMENT_STATUS[status] ?? { label: status, className: "bg-muted/15 text-muted" };
+  return (
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.className}`}>
+      {meta.label}
+    </span>
+  );
+}
+
 /** Horizontal NEW → CONFIRMED → SHIPPING → COMPLETED tracker. */
 export function OrderProgress({ order }: { order: Order }) {
   if (order.status === "CANCELLED") {
@@ -125,7 +134,12 @@ export function ShippingInfo({ order }: { order: Order }) {
       {order.note && <Row label="Ghi chú" value={order.note} />}
       <Row label="Thanh toán" value={PAYMENT_METHOD[order.paymentMethod ?? ""] ?? order.paymentMethod ?? "—"} />
       {order.paymentStatus && (
-        <Row label="Trạng thái TT" value={PAYMENT_STATUS[order.paymentStatus] ?? order.paymentStatus} />
+        <div className="flex justify-between gap-4">
+          <dt className="shrink-0 text-muted">Trạng thái TT</dt>
+          <dd>
+            <PaymentStatusBadge status={order.paymentStatus} />
+          </dd>
+        </div>
       )}
     </dl>
   );

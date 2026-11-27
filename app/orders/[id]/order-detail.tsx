@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
-import { formatDateTime, orderApi } from "@/lib/shop";
+import { canPayOnline, formatDateTime, orderApi, VNPAY_PAY_WINDOW_MIN } from "@/lib/shop";
+import type { Order } from "@/lib/shop";
+import { VnpayButton } from "@/components/vnpay-button";
 import { useAsync } from "@/lib/use-async";
 import { Modal } from "@/components/modal";
 import { ReviewAction } from "./review-action";
@@ -20,7 +22,9 @@ import { Alert, Button, Spinner, TextareaField } from "@/components/ui";
 
 export function OrderDetail() {
   const { id } = useParams<{ id: string }>();
-  const placed = useSearchParams().get("placed") === "1";
+  const params = useSearchParams();
+  const placed = params.get("placed") === "1";
+  const payErr = params.get("payerr") === "1";
   const { data: order, error, loading, reload } = useAsync(`my-order:${id}`, () =>
     orderApi.mineById(id).catch((err) => {
       if (err instanceof ApiError && err.status === 404) return null;
@@ -50,7 +54,10 @@ export function OrderDetail() {
 
   return (
     <>
-      {placed && (
+      {placed && payErr && (
+        <Alert>Đơn hàng đã được tạo nhưng chưa mở được cổng VNPay. Bạn có thể thanh toán lại ngay bên dưới.</Alert>
+      )}
+      {placed && !payErr && order.paymentMethod !== "VNPAY" && (
         <div className="mb-6 flex items-center gap-4 rounded-2xl border border-success/30 bg-success/10 p-5">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-success text-2xl text-white">✓</span>
           <div>
@@ -72,12 +79,14 @@ export function OrderDetail() {
           </h1>
           <p className="text-sm text-muted">Đặt lúc {formatDateTime(order.createdAt)}</p>
         </div>
-        {order.status === "NEW" && (
+        {order.status === "NEW" && order.paymentStatus !== "PAID" && (
           <Button variant="outline" onClick={() => setCancelOpen(true)} className="text-danger">
             Huỷ đơn hàng
           </Button>
         )}
       </div>
+
+      {canPayOnline(order) && <PayPanel order={order} />}
 
       <div className="mb-6 rounded-2xl border border-border bg-surface p-5">
         <OrderProgress order={order} />
@@ -123,6 +132,29 @@ export function OrderDetail() {
         )}
       </Modal>
     </>
+  );
+}
+
+function PayPanel({ order }: { order: Order }) {
+  const failed = order.paymentStatus === "FAILED";
+  const created = order.createdAt ? new Date(order.createdAt) : null;
+  const deadline =
+    created && !Number.isNaN(created.getTime()) ? new Date(created.getTime() + VNPAY_PAY_WINDOW_MIN * 60_000) : null;
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
+      <div className="min-w-0">
+        <p className="text-lg font-bold">{failed ? "Thanh toán chưa thành công" : "Đơn hàng đang chờ thanh toán"}</p>
+        <p className="text-sm text-muted">
+          {failed ? "Lần thanh toán trước không thành công. " : ""}
+          Vui lòng thanh toán qua VNPay
+          {deadline
+            ? ` trước ${deadline.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} ${deadline.toLocaleDateString("vi-VN")}`
+            : ` trong ${VNPAY_PAY_WINDOW_MIN} phút kể từ lúc đặt`}
+          , quá hạn đơn sẽ tự huỷ.
+        </p>
+      </div>
+      <VnpayButton orderId={order.id} label={failed ? "Thanh toán lại" : "Thanh toán ngay"} />
+    </div>
   );
 }
 

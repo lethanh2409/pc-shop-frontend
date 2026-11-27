@@ -33,7 +33,15 @@ export function AdminOrderDetail() {
   const notice = useNotice();
 
   async function change(status: OrderStatus) {
-    if (status === "CANCELLED" && !confirm("Huỷ đơn hàng này?")) return;
+    const onlineUnpaid = order!.paymentMethod === "VNPAY" && order!.paymentStatus !== "PAID";
+    const onlinePaid = order!.paymentMethod === "VNPAY" && order!.paymentStatus === "PAID";
+    if (status === "CANCELLED") {
+      const msg = onlinePaid
+        ? "Đơn này đã thanh toán qua VNPay. Huỷ đơn thì bạn cần hoàn tiền cho khách. Tiếp tục huỷ?"
+        : "Huỷ đơn hàng này?";
+      if (!confirm(msg)) return;
+    }
+    if (status === "CONFIRMED" && onlineUnpaid && !confirm("Khách chưa thanh toán VNPay cho đơn này. Vẫn xác nhận đơn?")) return;
     if (note.length > 255) return notice.show("error", "Ghi chú tối đa 255 ký tự");
     setBusy(status);
     try {

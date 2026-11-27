@@ -10,11 +10,30 @@ import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useCart } from "@/lib/cart-context";
 import { formatPrice } from "@/lib/catalog";
-import { estimateShipping, orderApi } from "@/lib/shop";
+import { estimateShipping, orderApi, VNPAY_PAY_WINDOW_MIN } from "@/lib/shop";
+import type { PaymentMethod } from "@/lib/shop";
 import { useAsync } from "@/lib/use-async";
 import { AddressForm } from "@/components/address-form";
 import { Modal } from "@/components/modal";
 import { Alert, Button, RemoteImage, Spinner, TextareaField } from "@/components/ui";
+import { redirectToVnpay } from "@/components/vnpay-button";
+
+const PAYMENT_OPTIONS: { value: PaymentMethod; title: string; desc: string; badge: string; badgeCls: string }[] = [
+  {
+    value: "COD",
+    title: "Thanh toán khi nhận hàng (COD)",
+    desc: "Trả tiền mặt cho nhân viên giao hàng",
+    badge: "COD",
+    badgeCls: "bg-surface-muted text-foreground",
+  },
+  {
+    value: "VNPAY",
+    title: "Thanh toán online qua VNPay",
+    desc: "Thẻ ATM nội địa, Visa/Master/JCB hoặc quét mã QR",
+    badge: "VNPAY",
+    badgeCls: "bg-[#005baa] text-white",
+  },
+];
 
 export function CheckoutForm() {
   const { user } = useAuth();
@@ -24,6 +43,7 @@ export function CheckoutForm() {
   const [chosenId, setChosenId] = useState<number | null>(null);
   const [addingAddress, setAddingAddress] = useState(false);
   const [note, setNote] = useState("");
+  const [payment, setPayment] = useState<PaymentMethod>("COD");
   const [coupon, setCoupon] = useState<CouponPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
@@ -48,11 +68,21 @@ export function CheckoutForm() {
         addressId: selectedId,
         note: note.trim() || undefined,
         couponCode: coupon?.code,
-        paymentMethod: "COD",
+        paymentMethod: payment,
       });
       // Backend empties the cart after placing the order.
       setCart({ items: [], totalQuantity: 0, subtotal: 0, hasUnavailableItems: false });
-      router.replace(order.id ? `/orders/${order.id}?placed=1` : "/orders");
+      if (!order.id) return router.replace("/orders");
+      if (payment === "VNPAY") {
+        try {
+          await redirectToVnpay(order.id);
+          return; // browser is leaving for VNPay
+        } catch {
+          // Order exists but no link yet — the order page offers "Thanh toán lại".
+          return router.replace(`/orders/${order.id}?placed=1&payerr=1`);
+        }
+      }
+      router.replace(`/orders/${order.id}?placed=1`);
     } catch (err) {
       // 409: stock or coupon changed — reload the cart so problem rows show.
       if (err instanceof ApiError && err.status === 409) refresh();
@@ -147,13 +177,36 @@ export function CheckoutForm() {
 
           <section className="space-y-3 rounded-2xl border border-border bg-surface p-5">
             <h2 className="font-semibold">Phương thức thanh toán</h2>
-            <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-primary bg-primary/5 p-4">
-              <input type="radio" name="paymentMethod" checked readOnly className="accent-primary" />
-              <div>
-                <p className="font-semibold">Thanh toán khi nhận hàng (COD)</p>
-                <p className="text-sm text-muted">Trả tiền mặt cho nhân viên giao hàng</p>
-              </div>
-            </label>
+            <div className="space-y-2" role="radiogroup" aria-label="Phương thức thanh toán">
+              {PAYMENT_OPTIONS.map((opt) => (
+                <label
+                  key={opt.value}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 p-4 transition ${
+                    payment === opt.value ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    className="accent-primary"
+                    checked={payment === opt.value}
+                    onChange={() => setPayment(opt.value)}
+                  />
+                  <span className={`grid h-10 w-14 shrink-0 place-items-center rounded-lg text-xs font-extrabold ${opt.badgeCls}`}>
+                    {opt.badge}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-semibold">{opt.title}</p>
+                    <p className="text-sm text-muted">{opt.desc}</p>
+                  </div>
+                </label>
+              ))}
+            </div>
+            {payment === "VNPAY" && (
+              <p className="rounded-lg bg-surface-muted px-3 py-2 text-xs text-muted">
+                Sau khi đặt hàng bạn sẽ được chuyển sang cổng VNPay. Đơn chưa thanh toán sau {VNPAY_PAY_WINDOW_MIN} phút sẽ tự huỷ.
+              </p>
+            )}
           </section>
         </div>
 
@@ -202,7 +255,7 @@ export function CheckoutForm() {
             </div>
           </dl>
           <Button type="submit" loading={placing} disabled={!selectedId} className="h-12 w-full text-base">
-            Đặt hàng
+            {payment === "VNPAY" ? "Đặt hàng & thanh toán" : "Đặt hàng"}
           </Button>
           <p className="text-center text-xs text-muted">Tổng tiền cuối cùng được xác nhận khi đặt hàng.</p>
         </aside>
