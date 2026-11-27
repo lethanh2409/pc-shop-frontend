@@ -1,6 +1,8 @@
 import { api } from "./api";
 import { qs } from "./catalog";
 import type { Page } from "./types";
+import { normalizeProductFlash } from "./flash-sale";
+import type { ProductFlash } from "./flash-sale";
 
 // ---- constants (mirror backend rules, for display only) -------------------
 
@@ -112,6 +114,10 @@ export interface CartItem {
   lineTotal: number;
   availableQuantity?: number | null;
   available: boolean;
+  /** Flash sale applied to this line, if any. */
+  flashSale?: ProductFlash | null;
+  /** How many units of the line get the flash price (the rest is regular price). */
+  flashSaleQuantity?: number | null;
 }
 
 export interface Cart {
@@ -130,6 +136,8 @@ export interface OrderItem {
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  /** Line bought at a flash-sale price. */
+  flashSale?: boolean;
 }
 
 export interface OrderHistory {
@@ -218,6 +226,8 @@ function normalizeCartItem(i: any): CartItem {
     lineTotal: num(i.lineTotal ?? i.subtotal ?? i.totalPrice ?? i.amount) ?? unitPrice * quantity,
     availableQuantity: num(i.availableQuantity ?? i.availableStock ?? i.stock) ?? null,
     available: i.available ?? i.isAvailable ?? true,
+    flashSale: normalizeProductFlash(i.flashSale),
+    flashSaleQuantity: num(i.flashSaleQuantity) ?? null,
   };
 }
 
@@ -243,6 +253,7 @@ function normalizeOrderItem(i: any): OrderItem {
     unitPrice,
     quantity,
     lineTotal: num(i.lineTotal ?? i.subtotal ?? i.totalPrice ?? i.amount) ?? unitPrice * quantity,
+    flashSale: i.flashSale === true || (i.flashSale != null && typeof i.flashSale === "object"),
   };
 }
 

@@ -10,6 +10,7 @@ import { isAdmin as hasAdminRole } from "@/lib/types";
 import { Logo } from "./ui";
 
 const NAV = [
+  { href: "/flash-sale", label: "⚡ Flash Sale" },
   { href: "/products", label: "Sản phẩm" },
   { href: "/build", label: "Build PC" },
   { href: "/#categories", label: "Danh mục" },

@@ -11,11 +11,12 @@ import { BoughtTogether, RelatedProducts } from "@/components/recommendations";
 import { AddToCart } from "./add-to-cart";
 import { ProductReviews } from "@/components/reviews";
 import { WishlistButton } from "@/components/wishlist-button";
+import { ProductFlashBox } from "@/components/flash-sale";
 import { Alert, RemoteImage, Spinner } from "@/components/ui";
 
 export function ProductDetail() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: p, error, loading } = useAsync(`slug:${slug}`, () =>
+  const { data: p, error, loading, reload } = useAsync(`slug:${slug}`, () =>
     productApi.bySlug(decodeURIComponent(slug)).catch((err) => {
       if (err instanceof ApiError && err.status === 404) return null;
       throw err;
@@ -26,7 +27,8 @@ export function ProductDetail() {
     if (p) document.title = `${p.productName} | PC Shop`;
   }, [p]);
 
-  if (loading) {
+  // Keep showing the product during a background reload (flash sale start/end).
+  if (loading && p === undefined) {
     return (
       <div className="grid min-h-[50vh] place-items-center text-muted">
         <Spinner className="h-6 w-6" />
@@ -47,10 +49,10 @@ export function ProductDetail() {
     );
   }
 
-  return <ProductView key={p.id} product={p} />;
+  return <ProductView key={p.id} product={p} onRefresh={reload} />;
 }
 
-function ProductView({ product: p }: { product: Product }) {
+function ProductView({ product: p, onRefresh }: { product: Product; onRefresh: () => void }) {
   const gallery = [p.thumbnail, ...p.imageUrls].filter((u, i, a): u is string => !!u && a.indexOf(u) === i);
   const [active, setActive] = useState(0);
   const pct = discountPercent(p);
@@ -118,6 +120,9 @@ function ProductView({ product: p }: { product: Product }) {
             )}
           </p>
 
+          {p.flashSale ? (
+            <ProductFlashBox flash={p.flashSale} regularPrice={p.finalPrice} onChange={onRefresh} />
+          ) : (
           <div className="mt-5 rounded-xl bg-surface-muted p-5">
             <div className="flex flex-wrap items-baseline gap-3">
               <span className="text-3xl font-extrabold text-primary tabular-nums">{formatPrice(p.finalPrice)}</span>
@@ -134,6 +139,7 @@ function ProductView({ product: p }: { product: Product }) {
             </div>
             <p className="mt-1 text-xs text-muted">Giá đã bao gồm VAT</p>
           </div>
+          )}
 
           {p.specifications.length > 0 && (
             <ul className="mt-5 grid gap-1.5 text-sm sm:grid-cols-2">

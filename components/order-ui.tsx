@@ -91,10 +91,18 @@ export function OrderItems({
             it.productName
           );
         return (
-          <li key={`${it.productId ?? idx}`} className="flex gap-4 py-3">
+          // A flash-sale line can be split in two (sale + regular price) for the same product.
+          <li key={`${it.productId ?? "x"}-${idx}`} className="flex gap-4 py-3">
             <RemoteImage src={it.thumbnail} alt={it.productName} className="h-16 w-16 shrink-0 rounded-lg border border-border bg-white" />
             <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 font-medium">{name}</p>
+              <p className="line-clamp-2 font-medium">
+                {name}
+                {it.flashSale && (
+                  <span className="ml-2 whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 align-middle text-[11px] font-bold text-primary">
+                    ⚡ Flash sale
+                  </span>
+                )}
+              </p>
               <p className="text-sm text-muted">
                 {formatPrice(it.unitPrice)} × {it.quantity}
                 {it.sku ? ` · SKU ${it.sku}` : ""}

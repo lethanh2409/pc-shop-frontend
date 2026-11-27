@@ -176,6 +176,16 @@ function CartRow({
             <span className="font-semibold text-primary tabular-nums">{formatPrice(it.unitPrice)}</span>
             {it.originalPrice && <span className="ml-2 text-muted line-through tabular-nums">{formatPrice(it.originalPrice)}</span>}
           </p>
+          {it.flashSale && (
+            <p className="mt-1 inline-flex flex-wrap items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1 text-xs text-primary">
+              <b>⚡ Flash sale {formatPrice(it.flashSale.salePrice)}</b>
+              {it.flashSaleQuantity != null && it.flashSaleQuantity < it.quantity
+                ? `· áp dụng cho ${it.flashSaleQuantity}/${it.quantity} sản phẩm, phần còn lại tính giá thường`
+                : it.flashSale.perUserLimit
+                  ? `· tối đa ${it.flashSale.perUserLimit}/khách`
+                  : ""}
+            </p>
+          )}
           {!it.available && (
             <p className="mt-1 text-sm font-medium text-danger">
               {it.availableQuantity && it.availableQuantity > 0

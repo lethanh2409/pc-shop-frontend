@@ -1,5 +1,7 @@
 import { api } from "./api";
 import type { Brand, Category, Page } from "./types";
+import { normalizeProductFlash } from "./flash-sale";
+import type { ProductFlash } from "./flash-sale";
 
 // ---- types -----------------------------------------------------------------
 
@@ -41,6 +43,8 @@ export interface Product {
   brandName?: string;
   imageUrls: string[];
   specifications: ProductSpec[];
+  /** Flash sale the product is in (product detail only). */
+  flashSale?: ProductFlash | null;
 }
 
 export interface ProductPayload {
@@ -124,6 +128,7 @@ export function normalizeProduct(p: any): Product {
     brandName: p.brandName ?? p.brand?.brandName ?? p.brand?.name,
     imageUrls: images,
     specifications: specs,
+    flashSale: normalizeProductFlash(p.flashSale),
   };
 }
 
