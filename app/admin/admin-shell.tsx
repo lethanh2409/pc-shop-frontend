@@ -1,0 +1,102 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { Suspense, useEffect } from "react";
+import type { ReactNode } from "react";
+import { useAuth } from "@/lib/auth-context";
+import { isAdmin } from "@/lib/types";
+import { Spinner } from "@/components/ui";
+
+const NAV = [
+  { href: "/admin", label: "Tổng quan", icon: "M3 12l9-9 9 9M5 10v10h14V10" },
+  { href: "/admin/products", label: "Sản phẩm", icon: "M4 7l8-4 8 4-8 4zM4 7v10l8 4 8-4V7M12 11v10" },
+  { href: "/admin/categories", label: "Danh mục", icon: "M4 6h16M4 12h16M4 18h10" },
+  { href: "/admin/brands", label: "Thương hiệu", icon: "M20 12l-8 8-9-9V3h8z M7.5 7.5h.01" },
+];
+
+export function AdminShell({ children }: { children: ReactNode }) {
+  const { user, status } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (status === "guest") router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+  }, [status, router]);
+
+  if (status !== "authenticated" || !user) {
+    return (
+      <div className="grid min-h-[60vh] place-items-center text-muted">
+        <Spinner className="h-6 w-6" />
+      </div>
+    );
+  }
+
+  if (!isAdmin(user)) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-24 text-center">
+        <p className="text-5xl font-extrabold text-primary">403</p>
+        <h1 className="mt-3 text-xl font-bold">Bạn không có quyền truy cập</h1>
+        <p className="mt-2 text-muted">Trang quản trị chỉ dành cho tài khoản có quyền ADMIN.</p>
+        <Link href="/" className="mt-6 inline-block font-semibold text-primary hover:underline">
+          ← Về trang chủ
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 lg:flex-row">
+      <aside className="lg:w-56 lg:shrink-0">
+        <Suspense fallback={<SideNav active={null} />}>
+          <ActiveSideNav />
+        </Suspense>
+      </aside>
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+function ActiveSideNav() {
+  const pathname = usePathname();
+  const active =
+    NAV.filter((n) => pathname === n.href || pathname.startsWith(n.href + "/")).sort(
+      (a, b) => b.href.length - a.href.length,
+    )[0]?.href ?? null;
+  return <SideNav active={active} />;
+}
+
+function SideNav({ active }: { active: string | null }) {
+  return (
+    <nav className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-2 lg:sticky lg:top-28 lg:flex-col">
+      <p className="hidden px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-wider text-muted lg:block">
+        Quản trị
+      </p>
+      {NAV.map((n) => (
+        <Link
+          key={n.href}
+          href={n.href}
+          className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
+            active === n.href ? "bg-primary text-primary-foreground" : "text-muted hover:bg-surface-muted hover:text-foreground"
+          }`}
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d={n.icon} />
+          </svg>
+          {n.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        {subtitle && <p className="text-muted">{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}

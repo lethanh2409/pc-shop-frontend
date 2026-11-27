@@ -1,0 +1,78 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { useAuth } from "@/lib/auth-context";
+import { roleNames } from "@/lib/types";
+import { Avatar } from "@/components/header";
+import { Button, Spinner } from "@/components/ui";
+
+export function AccountView() {
+  const { user, status, logout } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (status === "guest") router.replace("/login?next=/account");
+  }, [status, router]);
+
+  if (!user) {
+    return (
+      <div className="grid min-h-[50vh] place-items-center text-muted">
+        <Spinner className="h-6 w-6" />
+      </div>
+    );
+  }
+
+  const name = user.fullName || user.username;
+  const roles = roleNames(user);
+  const rows: [string, string | undefined | null][] = [
+    ["Tên đăng nhập", user.username],
+    ["Họ và tên", user.fullName],
+    ["Email", user.email],
+    ["Số điện thoại", user.phone],
+    ["Trạng thái", user.status],
+    ["Ngày tạo", user.createdAt ? new Date(user.createdAt).toLocaleDateString("vi-VN") : null],
+  ];
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-10">
+      <div className="flex flex-wrap items-center gap-5 rounded-2xl border border-border bg-surface p-6">
+        <Avatar name={name} size="h-16 w-16 text-2xl" />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-2xl font-bold">{name}</h1>
+          <p className="text-muted">@{user.username}</p>
+          {roles.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {roles.map((r) => (
+                <span key={r} className="rounded bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
+                  {r}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+        <Button
+          variant="outline"
+          onClick={async () => {
+            await logout();
+            router.push("/");
+          }}
+        >
+          Đăng xuất
+        </Button>
+      </div>
+
+      <div className="mt-6 rounded-2xl border border-border bg-surface">
+        <h2 className="border-b border-border px-6 py-4 font-semibold">Thông tin tài khoản</h2>
+        <dl className="divide-y divide-border">
+          {rows.map(([label, value]) => (
+            <div key={label} className="grid grid-cols-3 gap-4 px-6 py-3.5 text-sm">
+              <dt className="text-muted">{label}</dt>
+              <dd className="col-span-2 break-words font-medium">{value || "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  );
+}
