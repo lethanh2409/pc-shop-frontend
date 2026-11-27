@@ -11,6 +11,7 @@ import { Logo } from "./ui";
 
 const NAV = [
   { href: "/products", label: "Sản phẩm" },
+  { href: "/build", label: "Build PC" },
   { href: "/#categories", label: "Danh mục" },
   { href: "/#brands", label: "Thương hiệu" },
 ];

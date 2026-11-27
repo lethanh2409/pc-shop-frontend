@@ -14,6 +14,7 @@ const NAV = [
   { href: "/admin/products", label: "Sản phẩm", icon: "M4 7l8-4 8 4-8 4zM4 7v10l8 4 8-4V7M12 11v10" },
   { href: "/admin/categories", label: "Danh mục", icon: "M4 6h16M4 12h16M4 18h10" },
   { href: "/admin/brands", label: "Thương hiệu", icon: "M20 12l-8 8-9-9V3h8z M7.5 7.5h.01" },
+  { href: "/admin/compatibility-rules", label: "Luật tương thích", icon: "M8 7h12M8 7l3-3M8 7l3 3M16 17H4M16 17l-3-3M16 17l-3 3" },
 ];
 
 export function AdminShell({ children }: { children: ReactNode }) {

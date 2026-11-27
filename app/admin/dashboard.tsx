@@ -45,12 +45,13 @@ export function Dashboard() {
 
       <div className="mt-8 rounded-xl border border-border bg-surface p-6">
         <h2 className="font-semibold">Thứ tự tạo dữ liệu</h2>
-        <ol className="mt-3 grid gap-3 text-sm sm:grid-cols-4">
+        <ol className="mt-3 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-5">
           {[
             ["1. Danh mục", "Tạo danh mục (CPU, VGA, RAM…)", "/admin/categories"],
             ["2. Thông số", "Khai báo mẫu thông số cho từng danh mục", "/admin/categories"],
             ["3. Thương hiệu", "Thêm các hãng sản xuất", "/admin/brands"],
             ["4. Sản phẩm", "Tạo sản phẩm, điền giá và thông số", "/admin/products/new"],
+            ["5. Luật tương thích", "Khai báo luật cho PC Builder", "/admin/compatibility-rules"],
           ].map(([t, d, href]) => (
             <li key={t}>
               <Link href={href} className="block rounded-lg bg-surface-muted p-4 transition hover:bg-primary/10">

@@ -64,10 +64,10 @@ function Hero() {
               Mua sắm ngay
             </Link>
             <Link
-              href="/register"
+              href="/build"
               className="rounded-lg border border-white/25 px-6 py-3 font-semibold transition hover:bg-white/10"
             >
-              Tạo tài khoản
+              Tự build PC
             </Link>
           </div>
         </div>
