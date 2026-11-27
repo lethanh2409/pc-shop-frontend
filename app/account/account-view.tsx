@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { roleNames } from "@/lib/types";
 import { Avatar } from "@/components/header";
 import { Button, Spinner } from "@/components/ui";
+import { ResendVerificationButton } from "@/components/email-verify-banner";
 
 export function AccountView() {
   const { user, status, logout } = useAuth();
@@ -85,7 +86,20 @@ export function AccountView() {
           {rows.map(([label, value]) => (
             <div key={label} className="grid grid-cols-3 gap-4 px-6 py-3.5 text-sm">
               <dt className="text-muted">{label}</dt>
-              <dd className="col-span-2 break-words font-medium">{value || "—"}</dd>
+              <dd className="col-span-2 break-words font-medium">
+                {value || "—"}
+                {label === "Email" && user.emailVerified === true && (
+                  <span className="ml-2 rounded bg-success/15 px-1.5 py-0.5 text-[11px] font-semibold text-success">Đã xác minh</span>
+                )}
+                {label === "Email" && user.emailVerified === false && (
+                  <span className="mt-1 block text-xs font-normal">
+                    <span className="mr-2 rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-600 dark:text-amber-400">
+                      Chưa xác minh
+                    </span>
+                    <ResendVerificationButton compact />
+                  </span>
+                )}
+              </dd>
             </div>
           ))}
         </dl>

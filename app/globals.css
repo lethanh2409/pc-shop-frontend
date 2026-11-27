@@ -14,6 +14,9 @@
   --ink-foreground: #e2e8f0;
   --danger: #dc2626;
   --success: #16a34a;
+  /* Single-series chart hue (dataviz reference blue, validated vs the light surface). */
+  --chart-1: #257de0;
+  --chart-grid: #e8edf3;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -29,6 +32,8 @@
     --ink: #060a14;
     --danger: #f87171;
     --success: #4ade80;
+    --chart-1: #338ced;
+    --chart-grid: #1f2a3c;
   }
 }
 
@@ -46,6 +51,8 @@
   --color-ink-foreground: var(--ink-foreground);
   --color-danger: var(--danger);
   --color-success: var(--success);
+  --color-chart-1: var(--chart-1);
+  --color-chart-grid: var(--chart-grid);
   --font-sans: var(--font-be-vietnam);
 }
 

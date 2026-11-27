@@ -27,6 +27,7 @@ export interface User {
   fullName?: string | null;
   phone?: string | null;
   status?: string;
+  emailVerified?: boolean;
   roles?: Role[];
   createdAt?: string;
 }

@@ -13,6 +13,8 @@ interface AuthContextValue {
   login: (req: LoginRequest) => Promise<User>;
   register: (req: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
+  /** Re-fetch /auth/me (e.g. after the email gets verified). */
+  reloadUser: () => Promise<User | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -91,8 +93,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, status, login, register, logout }),
-    [user, status, login, register, logout],
+    () => ({ user, status, login, register, logout, reloadUser: loadMe }),
+    [user, status, login, register, logout, loadMe],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

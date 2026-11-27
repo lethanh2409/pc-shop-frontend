@@ -23,6 +23,12 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [justReset, setJustReset] = useState(false);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the query after hydration (page is static)
+    setJustReset(new URLSearchParams(window.location.search).get("reset") === "1");
+  }, []);
 
   // Already signed in → leave the login page.
   useEffect(() => {
@@ -64,6 +70,7 @@ export function LoginForm() {
       </p>
 
       <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
+        {justReset && !error && <Alert kind="success">Đã đổi mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới.</Alert>}
         {error && <Alert>{error}</Alert>}
         <Field
           label="Tên đăng nhập"
@@ -94,6 +101,9 @@ export function LoginForm() {
           >
             {showPassword ? "Ẩn" : "Hiện"}
           </button>
+          <Link href="/forgot-password" className="absolute right-0 top-0 text-sm font-medium text-primary hover:underline">
+            Quên mật khẩu?
+          </Link>
         </div>
         <Button type="submit" loading={submitting} className="w-full">
           Đăng nhập
