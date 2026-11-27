@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api";
 import { brandApi } from "@/lib/catalog";
 import type { Brand } from "@/lib/types";
 import { useAsync } from "@/lib/use-async";
+import { ImageInput } from "@/components/image-upload";
 import { Modal } from "@/components/modal";
 import { Alert, Button, EmptyState, Field, Pagination, RemoteImage, StatusBadge } from "@/components/ui";
 import { PageHeader } from "../admin-shell";
@@ -144,16 +145,7 @@ function BrandForm({ brand, onDone }: { brand: Brand | null; onDone: (msg: strin
         placeholder="vd: ASUS"
         autoFocus
       />
-      <Field
-        label="URL logo"
-        name="image"
-        type="url"
-        value={image}
-        onChange={(e) => setImage(e.target.value)}
-        error={errors.image}
-        placeholder="https://…"
-      />
-      {image.trim() && <RemoteImage src={image.trim()} alt="Xem trước" className="h-16 w-32 rounded border border-border" />}
+      <ImageInput label="Logo" value={image} onChange={setImage} purpose="BRAND" error={errors.image} aspect="aspect-[2/1]" />
       <div className="flex justify-end gap-2 pt-2">
         <Button type="submit" loading={saving}>
           {brand ? "Lưu thay đổi" : "Thêm thương hiệu"}

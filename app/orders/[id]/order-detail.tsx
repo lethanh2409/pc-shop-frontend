@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api";
 import { formatDateTime, orderApi } from "@/lib/shop";
 import { useAsync } from "@/lib/use-async";
 import { Modal } from "@/components/modal";
+import { ReviewAction } from "./review-action";
 import {
   OrderHistoryList,
   OrderItems,
@@ -85,7 +86,15 @@ export function OrderDetail() {
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="rounded-2xl border border-border bg-surface p-5 lg:col-span-2">
           <h2 className="mb-1 font-semibold">Sản phẩm</h2>
-          <OrderItems order={order} linkProducts />
+          <OrderItems
+            order={order}
+            linkProducts
+            renderAction={
+              order.status === "COMPLETED"
+                ? (it) => it.productId && <ReviewAction orderId={order.id} productId={it.productId} productName={it.productName} />
+                : undefined
+            }
+          />
           <div className="mt-3 border-t border-border pt-4">
             <OrderTotals order={order} />
           </div>

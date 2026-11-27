@@ -63,12 +63,21 @@ export function AccountView() {
         </Button>
       </div>
 
-      <Link
-        href="/orders"
-        className="mt-6 flex items-center justify-between rounded-2xl border border-border bg-surface px-6 py-4 font-semibold transition hover:border-primary/40"
-      >
-        Đơn hàng của tôi <span className="text-primary">→</span>
-      </Link>
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        {[
+          ["/orders", "Đơn hàng của tôi"],
+          ["/account/addresses", "Sổ địa chỉ"],
+          ["/wishlist", "Sản phẩm yêu thích"],
+        ].map(([href, label]) => (
+          <Link
+            key={href}
+            href={href}
+            className="flex items-center justify-between rounded-2xl border border-border bg-surface px-5 py-4 font-semibold transition hover:border-primary/40"
+          >
+            {label} <span className="text-primary">→</span>
+          </Link>
+        ))}
+      </div>
 
       <div className="mt-6 rounded-2xl border border-border bg-surface">
         <h2 className="border-b border-border px-6 py-4 font-semibold">Thông tin tài khoản</h2>

@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api";
 import { categoryApi } from "@/lib/catalog";
 import type { Category } from "@/lib/types";
 import { useAsync } from "@/lib/use-async";
+import { ImageInput } from "@/components/image-upload";
 import { Modal } from "@/components/modal";
 import {
   Alert,
@@ -265,14 +266,12 @@ function CategoryForm({
           hint="Dùng cho tính năng build PC"
         />
       </div>
-      <Field
-        label="URL ảnh"
-        name="image"
-        type="url"
+      <ImageInput
+        label="Ảnh danh mục"
         value={form.image}
-        onChange={set("image")}
+        onChange={(url) => setForm((f) => ({ ...f, image: url }))}
+        purpose="CATEGORY"
         error={errors.image}
-        placeholder="https://…"
       />
       <TextareaField
         label="Mô tả"

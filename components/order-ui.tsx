@@ -1,7 +1,8 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { formatPrice } from "@/lib/catalog";
 import { formatDateTime, ORDER_FLOW, ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS } from "@/lib/shop";
-import type { Order, OrderStatus } from "@/lib/shop";
+import type { Order, OrderItem, OrderStatus } from "@/lib/shop";
 import { RemoteImage } from "./ui";
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
@@ -59,7 +60,16 @@ export function OrderProgress({ order }: { order: Order }) {
   );
 }
 
-export function OrderItems({ order, linkProducts }: { order: Order; linkProducts?: boolean }) {
+export function OrderItems({
+  order,
+  linkProducts,
+  renderAction,
+}: {
+  order: Order;
+  linkProducts?: boolean;
+  /** Extra controls under an item (e.g. review button). */
+  renderAction?: (item: OrderItem) => ReactNode;
+}) {
   return (
     <ul className="divide-y divide-border">
       {order.items.map((it, idx) => {
@@ -80,6 +90,7 @@ export function OrderItems({ order, linkProducts }: { order: Order; linkProducts
                 {formatPrice(it.unitPrice)} × {it.quantity}
                 {it.sku ? ` · SKU ${it.sku}` : ""}
               </p>
+              {renderAction?.(it)}
             </div>
             <p className="whitespace-nowrap font-semibold tabular-nums">{formatPrice(it.lineTotal)}</p>
           </li>
@@ -93,6 +104,9 @@ export function OrderTotals({ order }: { order: Order }) {
   return (
     <dl className="space-y-2 text-sm">
       <Row label="Tạm tính" value={formatPrice(order.subtotal)} />
+      {order.discountAmount > 0 && (
+        <Row label={`Giảm giá${order.couponCode ? ` (${order.couponCode})` : ""}`} value={`−${formatPrice(order.discountAmount)}`} />
+      )}
       <Row label="Phí vận chuyển" value={order.shippingFee ? formatPrice(order.shippingFee) : "Miễn phí"} />
       <div className="flex items-baseline justify-between border-t border-border pt-3">
         <dt className="font-semibold">Tổng cộng</dt>

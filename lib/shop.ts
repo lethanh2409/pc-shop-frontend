@@ -92,6 +92,8 @@ export interface Order {
   note?: string | null;
   customer?: string;
   subtotal: number;
+  couponCode?: string | null;
+  discountAmount: number;
   shippingFee: number;
   total: number;
   itemCount?: number;
@@ -108,11 +110,14 @@ export interface Inventory {
   updatedAt?: string;
 }
 
+/** Either addressId (from the address book) or the three manual fields. */
 export interface CheckoutRequest {
-  receiverName: string;
-  phone: string;
-  address: string;
+  addressId?: number;
+  receiverName?: string;
+  phone?: string;
+  address?: string;
   note?: string;
+  couponCode?: string;
   paymentMethod: "COD";
 }
 
@@ -181,6 +186,7 @@ export function normalizeOrder(o: any): Order {
   const items = (o.items ?? o.orderItems ?? o.details ?? []).map(normalizeOrderItem);
   const subtotal = num(o.subtotal ?? o.itemsTotal ?? o.totalItemsPrice) ?? items.reduce((s: number, i: OrderItem) => s + i.lineTotal, 0);
   const shippingFee = num(o.shippingFee ?? o.shipFee) ?? 0;
+  const discountAmount = num(o.discountAmount ?? o.discount) ?? 0;
   const history = (o.statusHistory ?? o.histories ?? o.history ?? o.statusHistories ?? []).map(normalizeHistory);
   history.sort((a: OrderHistory, b: OrderHistory) => (a.createdAt ?? "").localeCompare(b.createdAt ?? ""));
   return {
@@ -195,8 +201,10 @@ export function normalizeOrder(o: any): Order {
     note: o.note,
     customer: o.username ?? o.customerUsername ?? o.user?.username ?? o.customer?.username,
     subtotal,
+    couponCode: o.couponCode ?? null,
+    discountAmount,
     shippingFee,
-    total: num(o.total ?? o.totalAmount ?? o.grandTotal ?? o.totalPrice) ?? subtotal + shippingFee,
+    total: num(o.totalPrice ?? o.total ?? o.totalAmount ?? o.grandTotal) ?? subtotal - discountAmount + shippingFee,
     itemCount: num(o.itemCount ?? o.totalQuantity) ?? (items.length ? items.reduce((s: number, i: OrderItem) => s + i.quantity, 0) : undefined),
     createdAt: o.createdAt ?? o.orderDate,
     items,

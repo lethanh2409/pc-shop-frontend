@@ -2,14 +2,16 @@ import Link from "next/link";
 import { discountPercent, formatPrice } from "@/lib/catalog";
 import type { Product } from "@/lib/catalog";
 import { RemoteImage } from "./ui";
+import { WishlistButton } from "./wishlist-button";
 
 export function ProductCard({ product: p }: { product: Product }) {
   const pct = discountPercent(p);
   const soldOut = p.status === "OUT_OF_STOCK";
   return (
+    <div className="relative">
     <Link
       href={`/products/${p.slug}`}
-      className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg"
+      className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg"
     >
       <div className="relative bg-white p-4">
         <RemoteImage
@@ -23,7 +25,7 @@ export function ProductCard({ product: p }: { product: Product }) {
           </span>
         )}
         {soldOut && (
-          <span className="absolute right-2 top-2 rounded-md bg-ink/80 px-2 py-0.5 text-xs font-semibold text-white">
+          <span className="absolute bottom-2 left-2 rounded-md bg-ink/80 px-2 py-0.5 text-xs font-semibold text-white">
             Hết hàng
           </span>
         )}
@@ -41,6 +43,10 @@ export function ProductCard({ product: p }: { product: Product }) {
         </div>
       </div>
     </Link>
+      <div className="absolute right-2 top-2">
+        <WishlistButton productId={p.id} />
+      </div>
+    </div>
   );
 }
 

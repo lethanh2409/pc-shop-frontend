@@ -4,24 +4,27 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { addressApi, couponApi, MAX_ADDRESSES } from "@/lib/account";
+import type { CouponPreview } from "@/lib/account";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useCart } from "@/lib/cart-context";
 import { formatPrice } from "@/lib/catalog";
 import { estimateShipping, orderApi } from "@/lib/shop";
-import { Alert, Button, Field, RemoteImage, Spinner, TextareaField } from "@/components/ui";
+import { useAsync } from "@/lib/use-async";
+import { AddressForm } from "@/components/address-form";
+import { Modal } from "@/components/modal";
+import { Alert, Button, RemoteImage, Spinner, TextareaField } from "@/components/ui";
 
 export function CheckoutForm() {
   const { user } = useAuth();
   const { cart, loading, refresh, setCart } = useCart();
   const router = useRouter();
-  const [form, setForm] = useState({
-    receiverName: user?.fullName ?? "",
-    phone: user?.phone ?? "",
-    address: "",
-    note: "",
-  });
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const addresses = useAsync("checkout-addresses", () => addressApi.list());
+  const [chosenId, setChosenId] = useState<number | null>(null);
+  const [addingAddress, setAddingAddress] = useState(false);
+  const [note, setNote] = useState("");
+  const [coupon, setCoupon] = useState<CouponPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
 
@@ -30,51 +33,29 @@ export function CheckoutForm() {
     if (!loading && cart && !placing && (cart.items.length === 0 || cart.hasUnavailableItems)) router.replace("/cart");
   }, [loading, cart, placing, router]);
 
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => {
-    setForm((f) => ({ ...f, [k]: e.target.value }));
-    if (errors[k])
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[k];
-        return next;
-      });
-  };
+  const list = addresses.data ?? [];
+  const selectedId = chosenId ?? list.find((a) => a.isDefault)?.id ?? list[0]?.id ?? null;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const data = {
-      receiverName: form.receiverName.trim(),
-      phone: form.phone.trim(),
-      address: form.address.trim(),
-      note: form.note.trim(),
-    };
-    const errs: Record<string, string> = {};
-    if (!data.receiverName) errs.receiverName = "Vui lòng nhập tên người nhận";
-    else if (data.receiverName.length > 100) errs.receiverName = "Tối đa 100 ký tự";
-    if (!/^\+?\d{9,14}$/.test(data.phone)) errs.phone = "Số điện thoại gồm 9–14 chữ số";
-    if (!data.address) errs.address = "Vui lòng nhập địa chỉ giao hàng";
-    else if (data.address.length > 255) errs.address = "Tối đa 255 ký tự";
-    if (data.note.length > 1000) errs.note = "Tối đa 1000 ký tự";
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
+    if (!selectedId) return setError("Vui lòng chọn hoặc thêm địa chỉ giao hàng.");
+    if (note.length > 1000) return setError("Ghi chú tối đa 1000 ký tự.");
 
     setPlacing(true);
     setError(null);
     try {
       const order = await orderApi.place({
-        ...data,
-        note: data.note || undefined,
+        addressId: selectedId,
+        note: note.trim() || undefined,
+        couponCode: coupon?.code,
         paymentMethod: "COD",
       });
       // Backend empties the cart after placing the order.
       setCart({ items: [], totalQuantity: 0, subtotal: 0, hasUnavailableItems: false });
       router.replace(order.id ? `/orders/${order.id}?placed=1` : "/orders");
     } catch (err) {
-      if (err instanceof ApiError) {
-        setErrors(err.fieldErrors);
-        // 409: stock/price changed — reload cart so the problem rows show.
-        if (err.status === 409) refresh();
-      }
+      // 409: stock or coupon changed — reload the cart so problem rows show.
+      if (err instanceof ApiError && err.status === 409) refresh();
       setError((err as Error).message);
       setPlacing(false);
     }
@@ -89,6 +70,7 @@ export function CheckoutForm() {
   }
 
   const shipping = estimateShipping(cart.subtotal);
+  const discount = coupon?.discountAmount ?? 0;
 
   return (
     <>
@@ -96,47 +78,70 @@ export function CheckoutForm() {
       <form onSubmit={onSubmit} noValidate className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-6 lg:col-span-3">
           {error && <Alert>{error}</Alert>}
+
           <section className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-            <h2 className="font-semibold">Thông tin giao hàng</h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Họ tên người nhận"
-                name="receiverName"
-                required
-                autoComplete="name"
-                value={form.receiverName}
-                onChange={set("receiverName")}
-                error={errors.receiverName}
-              />
-              <Field
-                label="Số điện thoại"
-                name="phone"
-                type="tel"
-                required
-                autoComplete="tel"
-                value={form.phone}
-                onChange={set("phone")}
-                error={errors.phone}
-              />
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-semibold">Địa chỉ giao hàng</h2>
+              {list.length > 0 && list.length < MAX_ADDRESSES && (
+                <button type="button" onClick={() => setAddingAddress(true)} className="text-sm font-semibold text-primary hover:underline">
+                  + Thêm địa chỉ
+                </button>
+              )}
             </div>
-            <Field
-              label="Địa chỉ giao hàng"
-              name="address"
-              required
-              autoComplete="street-address"
-              placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành"
-              value={form.address}
-              onChange={set("address")}
-              error={errors.address}
-            />
+            {addresses.loading && !addresses.data ? (
+              <Spinner className="h-5 w-5 text-muted" />
+            ) : addresses.error ? (
+              <Alert>{addresses.error}</Alert>
+            ) : list.length === 0 ? (
+              <>
+                <p className="text-sm text-muted">Bạn chưa có địa chỉ nào. Thêm địa chỉ để giao hàng (được lưu vào sổ địa chỉ).</p>
+                <AddressForm
+                  defaults={{ receiverName: user?.fullName ?? "", phone: user?.phone ?? "" }}
+                  onSaved={(a) => {
+                    setChosenId(a.id);
+                    addresses.reload();
+                  }}
+                />
+              </>
+            ) : (
+              <div className="space-y-2" role="radiogroup" aria-label="Địa chỉ giao hàng">
+                {list.map((a) => (
+                  <label
+                    key={a.id}
+                    className={`flex cursor-pointer gap-3 rounded-xl border-2 p-4 transition ${
+                      selectedId === a.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="address"
+                      className="mt-1 accent-primary"
+                      checked={selectedId === a.id}
+                      onChange={() => setChosenId(a.id)}
+                    />
+                    <div className="min-w-0 text-sm">
+                      <p className="font-semibold">
+                        {a.receiverName} <span className="font-normal text-muted">· {a.phone}</span>
+                        {a.isDefault && (
+                          <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary">Mặc định</span>
+                        )}
+                      </p>
+                      <p className="mt-0.5 text-muted">{a.fullAddress}</p>
+                    </div>
+                  </label>
+                ))}
+                <Link href="/account/addresses" className="inline-block text-xs font-medium text-muted hover:text-primary">
+                  Quản lý sổ địa chỉ →
+                </Link>
+              </div>
+            )}
             <TextareaField
-              label="Ghi chú"
+              label="Ghi chú cho đơn hàng"
               name="note"
-              rows={3}
+              rows={2}
               placeholder="vd: Giao giờ hành chính, gọi trước khi giao"
-              value={form.note}
-              onChange={set("note")}
-              error={errors.note}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
             />
           </section>
 
@@ -173,26 +178,106 @@ export function CheckoutForm() {
               </li>
             ))}
           </ul>
+
+          <CouponBox applied={coupon} onApplied={setCoupon} />
+
           <dl className="space-y-2 border-t border-border pt-4 text-sm">
             <div className="flex justify-between">
               <dt className="text-muted">Tạm tính</dt>
               <dd className="tabular-nums">{formatPrice(cart.subtotal)}</dd>
             </div>
+            {discount > 0 && (
+              <div className="flex justify-between text-success">
+                <dt>Giảm giá ({coupon!.code})</dt>
+                <dd className="tabular-nums">−{formatPrice(discount)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt className="text-muted">Phí vận chuyển</dt>
               <dd className="tabular-nums">{shipping ? formatPrice(shipping) : "Miễn phí"}</dd>
             </div>
             <div className="flex items-baseline justify-between border-t border-border pt-3">
               <dt className="font-semibold">Tổng cộng</dt>
-              <dd className="text-xl font-extrabold text-primary tabular-nums">{formatPrice(cart.subtotal + shipping)}</dd>
+              <dd className="text-xl font-extrabold text-primary tabular-nums">{formatPrice(cart.subtotal - discount + shipping)}</dd>
             </div>
           </dl>
-          <Button type="submit" loading={placing} className="h-12 w-full text-base">
+          <Button type="submit" loading={placing} disabled={!selectedId} className="h-12 w-full text-base">
             Đặt hàng
           </Button>
           <p className="text-center text-xs text-muted">Tổng tiền cuối cùng được xác nhận khi đặt hàng.</p>
         </aside>
       </form>
+
+      <Modal open={addingAddress} title="Thêm địa chỉ" onClose={() => setAddingAddress(false)}>
+        {addingAddress && (
+          <AddressForm
+            onSaved={(a) => {
+              setAddingAddress(false);
+              setChosenId(a.id);
+              addresses.reload();
+            }}
+          />
+        )}
+      </Modal>
     </>
+  );
+}
+
+function CouponBox({
+  applied,
+  onApplied,
+}: {
+  applied: CouponPreview | null;
+  onApplied: (c: CouponPreview | null) => void;
+}) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  async function apply() {
+    const c = code.trim();
+    if (!c) return;
+    setChecking(true);
+    setError(null);
+    try {
+      onApplied(await couponApi.preview(c));
+      setCode("");
+    } catch (err) {
+      setError(err instanceof ApiError && err.status === 404 ? "Mã giảm giá không tồn tại." : (err as Error).message);
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  if (applied) {
+    return (
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm">
+        <span>
+          Mã <b>{applied.code}</b> · giảm <b className="tabular-nums">{formatPrice(applied.discountAmount)}</b>
+        </span>
+        <button type="button" onClick={() => onApplied(null)} className="text-xs font-semibold text-muted hover:text-danger">
+          Bỏ
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="flex gap-2">
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), apply())}
+          placeholder="Mã giảm giá"
+          aria-label="Mã giảm giá"
+          maxLength={50}
+          className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm uppercase outline-none focus:border-primary"
+        />
+        <Button type="button" variant="outline" onClick={apply} loading={checking} className="!h-10 text-sm">
+          Áp dụng
+        </Button>
+      </div>
+      {error && <p className="mt-1.5 text-sm text-danger">{error}</p>}
+    </div>
   );
 }

@@ -9,6 +9,8 @@ import type { Product } from "@/lib/catalog";
 import { useAsync } from "@/lib/use-async";
 import { ProductCard } from "@/components/product-card";
 import { AddToCart } from "./add-to-cart";
+import { ProductReviews } from "@/components/reviews";
+import { WishlistButton } from "@/components/wishlist-button";
 import { Alert, RemoteImage, Spinner } from "@/components/ui";
 
 export function ProductDetail() {
@@ -102,7 +104,10 @@ function ProductView({ product: p }: { product: Product }) {
               {p.brandName}
             </Link>
           )}
-          <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-3xl">{p.productName}</h1>
+          <div className="mt-1 flex items-start justify-between gap-3">
+            <h1 className="text-2xl font-bold leading-tight sm:text-3xl">{p.productName}</h1>
+            <WishlistButton productId={p.id} variant="full" />
+          </div>
           <p className="mt-2 text-sm text-muted">
             Mã SP: <span className="font-medium text-foreground">{p.sku}</span>
             <span className="mx-2">·</span>
@@ -188,6 +193,8 @@ function ProductView({ product: p }: { product: Product }) {
           )}
         </section>
       </div>
+
+      <ProductReviews productId={p.id} />
 
       {p.categoryId && <Related categoryId={p.categoryId} excludeId={p.id} />}
     </>

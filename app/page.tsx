@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BannerCarousel } from "@/components/banner-carousel";
 import { BrandGrid, CategoryGrid, NewProducts } from "@/components/catalog";
 
 export default function Home() {
@@ -7,6 +8,7 @@ export default function Home() {
     <>
       <Hero />
       <div className="mx-auto max-w-7xl space-y-14 px-4 pt-10">
+        <BannerCarousel />
         <Perks />
         <Section id="categories" title="Danh mục sản phẩm" subtitle="Linh kiện và thiết bị cho mọi cấu hình">
           <CategoryGrid />

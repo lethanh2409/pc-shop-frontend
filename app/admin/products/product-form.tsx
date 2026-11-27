@@ -9,7 +9,8 @@ import { categoryApi, formatPrice, productApi, specApi } from "@/lib/catalog";
 import type { Product, ProductPayload } from "@/lib/catalog";
 import type { Brand, Page } from "@/lib/types";
 import { useAsync } from "@/lib/use-async";
-import { Alert, Button, Field, RemoteImage, SelectField, Spinner, TextareaField } from "@/components/ui";
+import { ImageInput, ImageListInput } from "@/components/image-upload";
+import { Alert, Button, Field, SelectField, Spinner, TextareaField } from "@/components/ui";
 
 interface FormState {
   productName: string;
@@ -19,7 +20,7 @@ interface FormState {
   categoryId: string;
   brandId: string;
   thumbnail: string;
-  imageUrls: string;
+  imageUrls: string[];
   description: string;
 }
 
@@ -32,7 +33,7 @@ function initialState(p: Product | null): FormState {
     categoryId: p?.categoryId ? String(p.categoryId) : "",
     brandId: p?.brandId ? String(p.brandId) : "",
     thumbnail: p?.thumbnail ?? "",
-    imageUrls: p?.imageUrls.join("\n") ?? "",
+    imageUrls: p?.imageUrls ?? [],
     description: p?.description ?? "",
   };
 }
@@ -68,10 +69,7 @@ export function ProductForm({ product }: { product: Product | null }) {
       });
   };
 
-  const imageList = form.imageUrls
-    .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const imageList = form.imageUrls;
 
   function validate(): Record<string, string> {
     const e: Record<string, string> = {};
@@ -280,35 +278,21 @@ export function ProductForm({ product }: { product: Product | null }) {
           </Card>
 
           <Card title="Hình ảnh">
-            <Field
-              label="Ảnh đại diện (URL)"
-              name="thumbnail"
-              type="url"
+            <ImageInput
+              label="Ảnh đại diện"
               value={form.thumbnail}
-              onChange={set("thumbnail")}
+              onChange={(url) => setForm((f) => ({ ...f, thumbnail: url }))}
+              purpose="PRODUCT"
               error={errors.thumbnail}
-              placeholder="https://…"
             />
-            {form.thumbnail.trim() && (
-              <RemoteImage src={form.thumbnail.trim()} alt="Ảnh đại diện" className="aspect-square w-full rounded-lg border border-border bg-white" />
-            )}
-            <TextareaField
+            <ImageListInput
               label="Ảnh chi tiết"
-              name="imageUrls"
-              rows={4}
-              value={form.imageUrls}
-              onChange={set("imageUrls")}
+              value={imageList}
+              onChange={(urls) => setForm((f) => ({ ...f, imageUrls: urls }))}
+              purpose="PRODUCT"
+              max={10}
               error={errors.imageUrls}
-              placeholder={"Mỗi dòng một URL, tối đa 10 ảnh"}
-              hint={`${imageList.length}/10 ảnh`}
             />
-            {imageList.length > 0 && (
-              <div className="grid grid-cols-5 gap-2">
-                {imageList.slice(0, 10).map((u, i) => (
-                  <RemoteImage key={i} src={u} alt={`Ảnh ${i + 1}`} className="aspect-square w-full rounded border border-border bg-white" />
-                ))}
-              </div>
-            )}
           </Card>
         </div>
       </div>
