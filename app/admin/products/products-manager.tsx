@@ -7,7 +7,9 @@ import { categoryApi, formatPrice, productApi } from "@/lib/catalog";
 import type { Product } from "@/lib/catalog";
 import type { Brand, Page } from "@/lib/types";
 import { useAsync } from "@/lib/use-async";
+import { Modal } from "@/components/modal";
 import { Alert, EmptyState, Pagination, RemoteImage, StatusBadge } from "@/components/ui";
+import { InventoryPanel } from "./inventory-panel";
 import { PageHeader } from "../admin-shell";
 import { RowActions, Table, Td, Th, useNotice } from "../table";
 
@@ -15,6 +17,7 @@ export function ProductsManager() {
   const [keywordInput, setKeywordInput] = useState("");
   const [filters, setFilters] = useState({ keyword: "", status: "", categoryId: "", brandId: "" });
   const [page, setPage] = useState(0);
+  const [stockFor, setStockFor] = useState<Product | null>(null);
   const notice = useNotice();
 
   // Debounce typing into the search box.
@@ -145,15 +148,23 @@ export function ProductsManager() {
                     active={p.status !== "INACTIVE"}
                     onToggle={() => toggle(p)}
                     extra={
-                      p.status !== "INACTIVE" && p.slug ? (
-                        <Link
-                          href={`/products/${p.slug}`}
-                          target="_blank"
+                      <>
+                        {p.status !== "INACTIVE" && p.slug && (
+                          <Link
+                            href={`/products/${p.slug}`}
+                            target="_blank"
+                            className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/10"
+                          >
+                            Xem
+                          </Link>
+                        )}
+                        <button
+                          onClick={() => setStockFor(p)}
                           className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/10"
                         >
-                          Xem
-                        </Link>
-                      ) : null
+                          Kho
+                        </button>
+                      </>
                     }
                   />
                 </Td>
@@ -165,6 +176,10 @@ export function ProductsManager() {
       <div className="mt-5">
         <Pagination page={page} totalPages={data?.totalPages ?? 0} onChange={setPage} />
       </div>
+
+      <Modal open={stockFor !== null} title={`Tồn kho · ${stockFor?.productName ?? ""}`} onClose={() => setStockFor(null)}>
+        {stockFor && <InventoryPanel productId={stockFor.id} onChanged={list.reload} />}
+      </Modal>
     </>
   );
 }

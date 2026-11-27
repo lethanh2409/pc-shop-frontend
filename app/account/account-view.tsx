@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
@@ -61,6 +62,13 @@ export function AccountView() {
           Đăng xuất
         </Button>
       </div>
+
+      <Link
+        href="/orders"
+        className="mt-6 flex items-center justify-between rounded-2xl border border-border bg-surface px-6 py-4 font-semibold transition hover:border-primary/40"
+      >
+        Đơn hàng của tôi <span className="text-primary">→</span>
+      </Link>
 
       <div className="mt-6 rounded-2xl border border-border bg-surface">
         <h2 className="border-b border-border px-6 py-4 font-semibold">Thông tin tài khoản</h2>

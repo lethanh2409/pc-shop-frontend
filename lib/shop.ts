@@ -1,0 +1,296 @@
+import { api } from "./api";
+import { qs } from "./catalog";
+import type { Page } from "./types";
+
+// ---- constants (mirror backend rules, for display only) -------------------
+
+export const SHIPPING_FEE = 30_000;
+export const FREE_SHIP_THRESHOLD = 5_000_000;
+export const MAX_LINE_QTY = 99;
+
+export type OrderStatus = "NEW" | "CONFIRMED" | "SHIPPING" | "COMPLETED" | "CANCELLED";
+
+export const ORDER_STATUS: Record<OrderStatus, { label: string; className: string }> = {
+  NEW: { label: "Chờ xác nhận", className: "bg-blue-500/15 text-blue-600 dark:text-blue-400" },
+  CONFIRMED: { label: "Đã xác nhận", className: "bg-violet-500/15 text-violet-600 dark:text-violet-400" },
+  SHIPPING: { label: "Đang giao", className: "bg-amber-500/15 text-amber-600 dark:text-amber-400" },
+  COMPLETED: { label: "Hoàn thành", className: "bg-success/15 text-success" },
+  CANCELLED: { label: "Đã huỷ", className: "bg-muted/15 text-muted" },
+};
+
+export const ORDER_FLOW: OrderStatus[] = ["NEW", "CONFIRMED", "SHIPPING", "COMPLETED"];
+
+/** Transitions the backend accepts from each status (admin). */
+export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
+  NEW: ["CONFIRMED", "CANCELLED"],
+  CONFIRMED: ["SHIPPING", "CANCELLED"],
+  SHIPPING: ["COMPLETED"],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+export const PAYMENT_METHOD: Record<string, string> = { COD: "Thanh toán khi nhận hàng (COD)" };
+export const PAYMENT_STATUS: Record<string, string> = {
+  UNPAID: "Chưa thanh toán",
+  PENDING: "Chưa thanh toán",
+  PAID: "Đã thanh toán",
+  REFUNDED: "Đã hoàn tiền",
+};
+
+// ---- types -----------------------------------------------------------------
+
+export interface CartItem {
+  productId: number;
+  productName: string;
+  slug?: string;
+  sku?: string;
+  thumbnail?: string | null;
+  unitPrice: number;
+  /** Original price when the item is on sale. */
+  originalPrice?: number | null;
+  quantity: number;
+  lineTotal: number;
+  availableQuantity?: number | null;
+  available: boolean;
+}
+
+export interface Cart {
+  items: CartItem[];
+  totalQuantity: number;
+  subtotal: number;
+  hasUnavailableItems: boolean;
+}
+
+export interface OrderItem {
+  productId?: number;
+  productName: string;
+  slug?: string;
+  sku?: string;
+  thumbnail?: string | null;
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+}
+
+export interface OrderHistory {
+  status: OrderStatus;
+  fromStatus?: OrderStatus | null;
+  note?: string | null;
+  changedBy?: string | null;
+  createdAt?: string;
+}
+
+export interface Order {
+  id: number;
+  code: string;
+  status: OrderStatus;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  receiverName?: string;
+  phone?: string;
+  address?: string;
+  note?: string | null;
+  customer?: string;
+  subtotal: number;
+  shippingFee: number;
+  total: number;
+  itemCount?: number;
+  createdAt?: string;
+  items: OrderItem[];
+  history: OrderHistory[];
+}
+
+export interface Inventory {
+  productId?: number;
+  quantity: number;
+  reservedQuantity: number;
+  availableQuantity: number;
+  updatedAt?: string;
+}
+
+export interface CheckoutRequest {
+  receiverName: string;
+  phone: string;
+  address: string;
+  note?: string;
+  paymentMethod: "COD";
+}
+
+// ---- normalizers -----------------------------------------------------------
+// No sample responses in Postman; accept the usual Spring DTO variants.
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const num = (v: any): number | undefined => (v === null || v === undefined || v === "" ? undefined : Number(v));
+
+function normalizeCartItem(i: any): CartItem {
+  const p = i.product ?? {};
+  const unitPrice = num(i.unitPrice ?? i.currentPrice ?? i.finalPrice ?? i.price ?? p.finalPrice ?? p.price) ?? 0;
+  const quantity = num(i.quantity) ?? 1;
+  const original = num(i.originalPrice ?? (i.discountPrice != null ? i.price : undefined));
+  return {
+    productId: num(i.productId ?? p.id)!,
+    productName: i.productName ?? p.productName ?? "",
+    slug: i.slug ?? i.productSlug ?? p.slug,
+    sku: i.sku ?? p.sku,
+    thumbnail: i.thumbnail ?? i.productThumbnail ?? p.thumbnail ?? null,
+    unitPrice,
+    originalPrice: original && original > unitPrice ? original : null,
+    quantity,
+    lineTotal: num(i.lineTotal ?? i.subtotal ?? i.totalPrice ?? i.amount) ?? unitPrice * quantity,
+    availableQuantity: num(i.availableQuantity ?? i.availableStock ?? i.stock) ?? null,
+    available: i.available ?? i.isAvailable ?? true,
+  };
+}
+
+export function normalizeCart(c: any): Cart {
+  const items = (c?.items ?? c?.cartItems ?? []).map(normalizeCartItem);
+  return {
+    items,
+    totalQuantity: num(c?.totalQuantity ?? c?.totalItems) ?? items.reduce((s: number, i: CartItem) => s + i.quantity, 0),
+    subtotal: num(c?.subtotal ?? c?.totalPrice ?? c?.total) ?? items.reduce((s: number, i: CartItem) => s + i.lineTotal, 0),
+    hasUnavailableItems: c?.hasUnavailableItems ?? items.some((i: CartItem) => !i.available),
+  };
+}
+
+function normalizeOrderItem(i: any): OrderItem {
+  const unitPrice = num(i.unitPrice ?? i.price ?? i.priceAtPurchase) ?? 0;
+  const quantity = num(i.quantity) ?? 1;
+  return {
+    productId: num(i.productId ?? i.product?.id),
+    productName: i.productName ?? i.product?.productName ?? "",
+    slug: i.slug ?? i.productSlug ?? i.product?.slug,
+    sku: i.sku ?? i.productSku ?? i.product?.sku,
+    thumbnail: i.thumbnail ?? i.productThumbnail ?? i.product?.thumbnail ?? null,
+    unitPrice,
+    quantity,
+    lineTotal: num(i.lineTotal ?? i.subtotal ?? i.totalPrice ?? i.amount) ?? unitPrice * quantity,
+  };
+}
+
+function normalizeHistory(h: any): OrderHistory {
+  return {
+    status: h.status ?? h.toStatus ?? h.newStatus,
+    fromStatus: h.fromStatus ?? h.oldStatus ?? null,
+    note: h.note ?? null,
+    changedBy: h.changedBy ?? h.changedByUsername ?? h.createdBy ?? null,
+    createdAt: h.createdAt ?? h.changedAt,
+  };
+}
+
+export function normalizeOrder(o: any): Order {
+  const items = (o.items ?? o.orderItems ?? o.details ?? []).map(normalizeOrderItem);
+  const subtotal = num(o.subtotal ?? o.itemsTotal ?? o.totalItemsPrice) ?? items.reduce((s: number, i: OrderItem) => s + i.lineTotal, 0);
+  const shippingFee = num(o.shippingFee ?? o.shipFee) ?? 0;
+  const history = (o.statusHistory ?? o.histories ?? o.history ?? o.statusHistories ?? []).map(normalizeHistory);
+  history.sort((a: OrderHistory, b: OrderHistory) => (a.createdAt ?? "").localeCompare(b.createdAt ?? ""));
+  return {
+    id: o.id,
+    code: o.orderCode ?? o.code ?? o.orderNumber ?? `#${o.id}`,
+    status: o.status ?? o.orderStatus,
+    paymentMethod: o.paymentMethod,
+    paymentStatus: o.paymentStatus,
+    receiverName: o.receiverName,
+    phone: o.phone ?? o.receiverPhone,
+    address: o.address ?? o.shippingAddress,
+    note: o.note,
+    customer: o.username ?? o.customerUsername ?? o.user?.username ?? o.customer?.username,
+    subtotal,
+    shippingFee,
+    total: num(o.total ?? o.totalAmount ?? o.grandTotal ?? o.totalPrice) ?? subtotal + shippingFee,
+    itemCount: num(o.itemCount ?? o.totalQuantity) ?? (items.length ? items.reduce((s: number, i: OrderItem) => s + i.quantity, 0) : undefined),
+    createdAt: o.createdAt ?? o.orderDate,
+    items,
+    history,
+  };
+}
+
+function normalizeInventory(i: any): Inventory {
+  const quantity = num(i?.quantity ?? i?.onHand) ?? 0;
+  const reservedQuantity = num(i?.reservedQuantity ?? i?.reserved) ?? 0;
+  return {
+    productId: num(i?.productId),
+    quantity,
+    reservedQuantity,
+    availableQuantity: num(i?.availableQuantity ?? i?.available) ?? quantity - reservedQuantity,
+    updatedAt: i?.updatedAt,
+  };
+}
+
+function normalizePage<T>(page: any, fn: (x: any) => T): Page<T> {
+  return { ...page, content: (page?.content ?? []).map(fn) };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+// ---- api -------------------------------------------------------------------
+
+const cartCall = async (path: string, method = "GET", body?: unknown) =>
+  normalizeCart(await api<unknown>(`/cart${path}`, { method, body, auth: true }));
+
+export const cartApi = {
+  get: () => cartCall(""),
+  add: (productId: number, quantity: number) => cartCall("/items", "POST", { productId, quantity }),
+  update: (productId: number, quantity: number) => cartCall(`/items/${productId}`, "PATCH", { quantity }),
+  remove: (productId: number) => cartCall(`/items/${productId}`, "DELETE"),
+  clear: () => api<void>("/cart", { method: "DELETE", auth: true }),
+};
+
+export const orderApi = {
+  place: async (body: CheckoutRequest) =>
+    normalizeOrder(await api<unknown>("/orders", { method: "POST", body, auth: true })),
+  mine: async (page: number, size = 10) =>
+    normalizePage(
+      await api<Page<unknown>>(`/orders${qs({ page, size, sort: "createdAt,desc" })}`, { auth: true }),
+      normalizeOrder,
+    ),
+  mineById: async (id: number | string) => normalizeOrder(await api<unknown>(`/orders/${id}`, { auth: true })),
+  cancelMine: async (id: number, reason?: string) =>
+    api<unknown>(`/orders/${id}/cancel`, { method: "POST", body: reason ? { reason } : {}, auth: true }),
+
+  searchAdmin: async (status: string, page: number, size = 20) =>
+    normalizePage(
+      await api<Page<unknown>>(`/admin/orders${qs({ status, page, size, sort: "createdAt,desc" })}`, { auth: true }),
+      normalizeOrder,
+    ),
+  byIdAdmin: async (id: number | string) => normalizeOrder(await api<unknown>(`/admin/orders/${id}`, { auth: true })),
+  setStatus: async (id: number, status: OrderStatus, note?: string) =>
+    api<unknown>(`/admin/orders/${id}/status`, {
+      method: "PATCH",
+      body: { status, ...(note ? { note } : {}) },
+      auth: true,
+    }),
+};
+
+export const inventoryApi = {
+  get: async (productId: number) =>
+    normalizeInventory(await api<unknown>(`/admin/inventory/${productId}`, { auth: true })),
+  import: async (productId: number, quantity: number, note?: string) =>
+    normalizeInventory(
+      await api<unknown>(`/admin/inventory/${productId}/import`, {
+        method: "POST",
+        body: { quantity, ...(note ? { note } : {}) },
+        auth: true,
+      }),
+    ),
+  adjust: async (productId: number, delta: number, note: string) =>
+    normalizeInventory(
+      await api<unknown>(`/admin/inventory/${productId}/adjust`, {
+        method: "POST",
+        body: { delta, note },
+        auth: true,
+      }),
+    ),
+};
+
+// ---- helpers ---------------------------------------------------------------
+
+export function estimateShipping(subtotal: number): number {
+  return subtotal >= FREE_SHIP_THRESHOLD || subtotal === 0 ? 0 : SHIPPING_FEE;
+}
+
+export function formatDateTime(iso?: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
+}

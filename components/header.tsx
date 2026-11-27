@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { useCart } from "@/lib/cart-context";
 import { isAdmin as hasAdminRole } from "@/lib/types";
 import { Logo } from "./ui";
 
@@ -40,7 +41,8 @@ export function Header() {
             ))}
           </nav>
           <HeaderSearch />
-          <div className="ml-auto md:ml-0">
+          <div className="ml-auto flex items-center gap-1 md:ml-0">
+            <CartButton />
             <UserArea />
           </div>
         </div>
@@ -72,6 +74,28 @@ function HeaderSearch() {
         </svg>
       </button>
     </form>
+  );
+}
+
+function CartButton() {
+  const { count } = useCart();
+  return (
+    <Link
+      href="/cart"
+      aria-label={`Giỏ hàng (${count} sản phẩm)`}
+      className="relative grid h-10 w-10 place-items-center rounded-lg transition hover:bg-surface-muted"
+    >
+      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2" />
+        <circle cx="9.5" cy="20" r="1.3" />
+        <circle cx="17" cy="20" r="1.3" />
+      </svg>
+      {count > 0 && (
+        <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
+          {count > 99 ? "99+" : count}
+        </span>
+      )}
+    </Link>
   );
 }
 
@@ -165,6 +189,14 @@ function UserArea() {
               Trang quản trị
             </Link>
           )}
+          <Link
+            href="/orders"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="block px-4 py-2.5 text-sm hover:bg-surface-muted"
+          >
+            Đơn hàng của tôi
+          </Link>
           <Link
             href="/account"
             role="menuitem"

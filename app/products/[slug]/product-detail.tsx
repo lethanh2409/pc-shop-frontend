@@ -8,6 +8,7 @@ import { discountPercent, formatPrice, productApi } from "@/lib/catalog";
 import type { Product } from "@/lib/catalog";
 import { useAsync } from "@/lib/use-async";
 import { ProductCard } from "@/components/product-card";
+import { AddToCart } from "./add-to-cart";
 import { Alert, RemoteImage, Spinner } from "@/components/ui";
 
 export function ProductDetail() {
@@ -144,18 +145,7 @@ function ProductView({ product: p }: { product: Product }) {
             </ul>
           )}
 
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <a
-              href="tel:19000000"
-              className={`flex h-12 flex-1 flex-col items-center justify-center rounded-lg font-bold transition ${
-                soldOut
-                  ? "border border-border bg-surface text-foreground hover:bg-surface-muted"
-                  : "bg-primary text-primary-foreground hover:bg-primary-hover"
-              }`}
-            >
-              {soldOut ? "Liên hệ khi có hàng" : "Gọi đặt hàng: 1900 0000"}
-            </a>
-          </div>
+          <AddToCart product={p} />
 
           <ul className="mt-6 grid gap-2 border-t border-border pt-5 text-sm text-muted sm:grid-cols-2">
             {["Bảo hành chính hãng", "Giao hàng toàn quốc", "Đổi trả trong 7 ngày", "Hỗ trợ lắp đặt miễn phí"].map((t) => (

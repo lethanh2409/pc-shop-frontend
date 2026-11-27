@@ -10,6 +10,7 @@ import { Spinner } from "@/components/ui";
 
 const NAV = [
   { href: "/admin", label: "Tổng quan", icon: "M3 12l9-9 9 9M5 10v10h14V10" },
+  { href: "/admin/orders", label: "Đơn hàng", icon: "M9 5h10M9 12h10M9 19h10M4 5h.01M4 12h.01M4 19h.01" },
   { href: "/admin/products", label: "Sản phẩm", icon: "M4 7l8-4 8 4-8 4zM4 7v10l8 4 8-4V7M12 11v10" },
   { href: "/admin/categories", label: "Danh mục", icon: "M4 6h16M4 12h16M4 18h10" },
   { href: "/admin/brands", label: "Thương hiệu", icon: "M20 12l-8 8-9-9V3h8z M7.5 7.5h.01" },

@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { brandApi, categoryApi, productApi } from "@/lib/catalog";
+import { orderApi } from "@/lib/shop";
 import { useAsync } from "@/lib/use-async";
 import { PageHeader } from "./admin-shell";
 
 export function Dashboard() {
+  const newOrders = useAsync("new-orders", () => orderApi.searchAdmin("NEW", 0, 1));
+  const shipping = useAsync("ship-orders", () => orderApi.searchAdmin("CONFIRMED", 0, 1));
   const products = useAsync("products", () => productApi.searchAdmin({ size: 1 }));
   const active = useAsync("active", () => productApi.searchAdmin({ size: 1, status: "ACTIVE" }));
   const outOfStock = useAsync("oos", () => productApi.searchAdmin({ size: 1, status: "OUT_OF_STOCK" }));
@@ -13,6 +16,8 @@ export function Dashboard() {
   const brands = useAsync("brands", () => brandApi.listAdmin(0, 1));
 
   const cards = [
+    { label: "Đơn chờ xác nhận", value: newOrders.data?.totalElements, href: "/admin/orders" },
+    { label: "Đơn chờ giao", value: shipping.data?.totalElements, href: "/admin/orders" },
     { label: "Sản phẩm", value: products.data?.totalElements, href: "/admin/products" },
     { label: "Đang bán", value: active.data?.totalElements, href: "/admin/products" },
     { label: "Hết hàng", value: outOfStock.data?.totalElements, href: "/admin/products" },
@@ -23,7 +28,7 @@ export function Dashboard() {
   return (
     <>
       <PageHeader title="Tổng quan" subtitle="Tình hình danh mục sản phẩm của cửa hàng" />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((c) => (
           <Link
             key={c.label}
