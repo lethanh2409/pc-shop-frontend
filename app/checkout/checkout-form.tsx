@@ -10,29 +10,18 @@ import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useCart } from "@/lib/cart-context";
 import { formatPrice } from "@/lib/catalog";
-import { estimateShipping, orderApi, VNPAY_PAY_WINDOW_MIN } from "@/lib/shop";
+import { estimateShipping, GATEWAY_NAME, isOnlineMethod, MOMO_MAX_TOTAL, ONLINE_PAY_WINDOW_MIN, orderApi } from "@/lib/shop";
 import type { PaymentMethod } from "@/lib/shop";
 import { useAsync } from "@/lib/use-async";
 import { AddressForm } from "@/components/address-form";
 import { Modal } from "@/components/modal";
 import { Alert, Button, RemoteImage, Spinner, TextareaField } from "@/components/ui";
-import { redirectToVnpay } from "@/components/vnpay-button";
+import { GatewayBadge, redirectToGateway } from "@/components/online-payment";
 
-const PAYMENT_OPTIONS: { value: PaymentMethod; title: string; desc: string; badge: string; badgeCls: string }[] = [
-  {
-    value: "COD",
-    title: "Thanh toán khi nhận hàng (COD)",
-    desc: "Trả tiền mặt cho nhân viên giao hàng",
-    badge: "COD",
-    badgeCls: "bg-surface-muted text-foreground",
-  },
-  {
-    value: "VNPAY",
-    title: "Thanh toán online qua VNPay",
-    desc: "Thẻ ATM nội địa, Visa/Master/JCB hoặc quét mã QR",
-    badge: "VNPAY",
-    badgeCls: "bg-[#005baa] text-white",
-  },
+const PAYMENT_OPTIONS: { value: PaymentMethod; title: string; desc: string }[] = [
+  { value: "COD", title: "Thanh toán khi nhận hàng (COD)", desc: "Trả tiền mặt cho nhân viên giao hàng" },
+  { value: "VNPAY", title: "Thanh toán online qua VNPay", desc: "Thẻ ATM nội địa, Visa/Master/JCB hoặc quét mã QR" },
+  { value: "MOMO", title: "Ví MoMo", desc: "Quét mã QR bằng app MoMo, thẻ ATM hoặc thẻ quốc tế" },
 ];
 
 export function CheckoutForm() {
@@ -60,6 +49,12 @@ export function CheckoutForm() {
     e.preventDefault();
     if (!selectedId) return setError("Vui lòng chọn hoặc thêm địa chỉ giao hàng.");
     if (note.length > 1000) return setError("Ghi chú tối đa 1000 ký tự.");
+    if (
+      payment === "MOMO" &&
+      cart &&
+      cart.subtotal - (coupon?.discountAmount ?? 0) + estimateShipping(cart.subtotal) > MOMO_MAX_TOTAL
+    )
+      return setError(`MoMo chỉ áp dụng cho đơn tối đa ${formatPrice(MOMO_MAX_TOTAL)}. Vui lòng chọn phương thức khác.`);
 
     setPlacing(true);
     setError(null);
@@ -73,10 +68,10 @@ export function CheckoutForm() {
       // Backend empties the cart after placing the order.
       setCart({ items: [], totalQuantity: 0, subtotal: 0, hasUnavailableItems: false });
       if (!order.id) return router.replace("/orders");
-      if (payment === "VNPAY") {
+      if (isOnlineMethod(payment)) {
         try {
-          await redirectToVnpay(order.id);
-          return; // browser is leaving for VNPay
+          await redirectToGateway(payment, order.id);
+          return; // browser is leaving for the gateway
         } catch {
           // Order exists but no link yet — the order page offers "Thanh toán lại".
           return router.replace(`/orders/${order.id}?placed=1&payerr=1`);
@@ -101,6 +96,7 @@ export function CheckoutForm() {
 
   const shipping = estimateShipping(cart.subtotal);
   const discount = coupon?.discountAmount ?? 0;
+  const momoOverLimit = cart.subtotal - discount + shipping > MOMO_MAX_TOTAL;
 
   return (
     <>
@@ -178,33 +174,42 @@ export function CheckoutForm() {
           <section className="space-y-3 rounded-2xl border border-border bg-surface p-5">
             <h2 className="font-semibold">Phương thức thanh toán</h2>
             <div className="space-y-2" role="radiogroup" aria-label="Phương thức thanh toán">
-              {PAYMENT_OPTIONS.map((opt) => (
-                <label
-                  key={opt.value}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 p-4 transition ${
-                    payment === opt.value ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    className="accent-primary"
-                    checked={payment === opt.value}
-                    onChange={() => setPayment(opt.value)}
-                  />
-                  <span className={`grid h-10 w-14 shrink-0 place-items-center rounded-lg text-xs font-extrabold ${opt.badgeCls}`}>
-                    {opt.badge}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-semibold">{opt.title}</p>
-                    <p className="text-sm text-muted">{opt.desc}</p>
-                  </div>
-                </label>
-              ))}
+              {PAYMENT_OPTIONS.map((opt) => {
+                const disabled = opt.value === "MOMO" && momoOverLimit;
+                return (
+                  <label
+                    key={opt.value}
+                    className={`flex items-center gap-3 rounded-xl border-2 p-4 transition ${
+                      disabled
+                        ? "cursor-not-allowed border-border opacity-60"
+                        : payment === opt.value
+                          ? "cursor-pointer border-primary bg-primary/5"
+                          : "cursor-pointer border-border hover:border-primary/40"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      className="accent-primary"
+                      checked={payment === opt.value}
+                      disabled={disabled}
+                      onChange={() => setPayment(opt.value)}
+                    />
+                    <GatewayBadge method={opt.value} />
+                    <div className="min-w-0">
+                      <p className="font-semibold">{opt.title}</p>
+                      <p className="text-sm text-muted">
+                        {disabled ? `Chỉ áp dụng cho đơn tối đa ${formatPrice(MOMO_MAX_TOTAL)}` : opt.desc}
+                      </p>
+                    </div>
+                  </label>
+                );
+              })}
             </div>
-            {payment === "VNPAY" && (
+            {isOnlineMethod(payment) && (
               <p className="rounded-lg bg-surface-muted px-3 py-2 text-xs text-muted">
-                Sau khi đặt hàng bạn sẽ được chuyển sang cổng VNPay. Đơn chưa thanh toán sau {VNPAY_PAY_WINDOW_MIN} phút sẽ tự huỷ.
+                Sau khi đặt hàng bạn sẽ được chuyển sang cổng {GATEWAY_NAME[payment]}. Đơn chưa thanh toán sau {ONLINE_PAY_WINDOW_MIN} phút sẽ
+                tự huỷ.
               </p>
             )}
           </section>
@@ -255,7 +260,7 @@ export function CheckoutForm() {
             </div>
           </dl>
           <Button type="submit" loading={placing} disabled={!selectedId} className="h-12 w-full text-base">
-            {payment === "VNPAY" ? "Đặt hàng & thanh toán" : "Đặt hàng"}
+            {isOnlineMethod(payment) ? "Đặt hàng & thanh toán" : "Đặt hàng"}
           </Button>
           <p className="text-center text-xs text-muted">Tổng tiền cuối cùng được xác nhận khi đặt hàng.</p>
         </aside>

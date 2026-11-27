@@ -44,7 +44,7 @@ export function OrdersList() {
                   <p className="text-sm text-muted">{formatDateTime(o.createdAt)}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {/* List rows carry no paymentMethod, so PENDING is ambiguous (COD vs VNPay) — only show clear states. */}
+                  {/* List rows carry no paymentMethod, so PENDING is ambiguous (COD vs online) — only show clear states. */}
                   {(o.paymentStatus === "PAID" || o.paymentStatus === "FAILED" || o.paymentStatus === "REFUNDED") && (
                     <PaymentStatusBadge status={o.paymentStatus} />
                   )}

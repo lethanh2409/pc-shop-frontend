@@ -29,11 +29,21 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   CANCELLED: [],
 };
 
-export type PaymentMethod = "COD" | "VNPAY";
+export type PaymentMethod = "COD" | "VNPAY" | "MOMO";
+export type OnlineMethod = Exclude<PaymentMethod, "COD">;
+export const ONLINE_METHODS: OnlineMethod[] = ["VNPAY", "MOMO"];
+export const isOnlineMethod = (m?: string): m is OnlineMethod => m === "VNPAY" || m === "MOMO";
+
+/** Display names of the online gateways. */
+export const GATEWAY_NAME: Record<OnlineMethod, string> = { VNPAY: "VNPay", MOMO: "MoMo" };
+
+/** MoMo rejects orders above this total (backend answers 409 at checkout). */
+export const MOMO_MAX_TOTAL = 50_000_000;
 
 export const PAYMENT_METHOD: Record<string, string> = {
   COD: "Thanh toán khi nhận hàng (COD)",
   VNPAY: "VNPay (thẻ ATM, Visa/Master, QR)",
+  MOMO: "Ví MoMo",
 };
 export const PAYMENT_STATUS: Record<string, { label: string; className: string }> = {
   UNPAID: { label: "Chưa thanh toán", className: "bg-muted/15 text-muted" },
@@ -43,8 +53,8 @@ export const PAYMENT_STATUS: Record<string, { label: string; className: string }
   REFUNDED: { label: "Đã hoàn tiền", className: "bg-violet-500/15 text-violet-600 dark:text-violet-400" },
 };
 
-/** Unpaid VNPay orders are auto-cancelled after this many minutes. */
-export const VNPAY_PAY_WINDOW_MIN = 30;
+/** Unpaid online (VNPay/MoMo) orders are auto-cancelled after this many minutes. */
+export const ONLINE_PAY_WINDOW_MIN = 30;
 
 /** VNPay vnp_ResponseCode → message for the customer. */
 export const VNPAY_RESPONSE: Record<string, string> = {
@@ -62,9 +72,30 @@ export const VNPAY_RESPONSE: Record<string, string> = {
   "79": "Nhập sai mật khẩu thanh toán quá số lần quy định.",
 };
 
+/** MoMo resultCode → message for the customer. */
+export const MOMO_RESPONSE: Record<string, string> = {
+  "0": "Giao dịch thành công.",
+  "1001": "Tài khoản không đủ số dư.",
+  "1002": "Giao dịch bị từ chối bởi nhà phát hành.",
+  "1003": "Giao dịch đã bị huỷ.",
+  "1004": "Số tiền vượt hạn mức thanh toán của bạn.",
+  "1005": "Link hoặc mã QR thanh toán đã hết hạn.",
+  "1006": "Bạn đã từ chối/huỷ thanh toán.",
+  "1007": "Tài khoản MoMo đang bị tạm khoá.",
+  "1017": "Giao dịch đã bị huỷ.",
+  "1026": "Giao dịch bị hạn chế theo quy định của MoMo.",
+  "1080": "Giao dịch bị từ chối.",
+  "9000": "Giao dịch đã được xác nhận thành công.",
+};
+
+export const GATEWAY_RESPONSE: Record<OnlineMethod, Record<string, string>> = {
+  VNPAY: VNPAY_RESPONSE,
+  MOMO: MOMO_RESPONSE,
+};
+
 /** The customer can (re)start an online payment for this order. */
 export const canPayOnline = (o: Order) =>
-  o.paymentMethod === "VNPAY" && o.status === "NEW" && (o.paymentStatus === "PENDING" || o.paymentStatus === "FAILED");
+  isOnlineMethod(o.paymentMethod) && o.status === "NEW" && (o.paymentStatus === "PENDING" || o.paymentStatus === "FAILED");
 
 // ---- types -----------------------------------------------------------------
 
@@ -150,14 +181,14 @@ export interface CheckoutRequest {
   paymentMethod: PaymentMethod;
 }
 
-export interface VnpayLink {
+export interface PaymentLink {
   orderId: number;
   txnRef: string;
   paymentUrl: string;
   expiresAt?: string;
 }
 
-export interface VnpayResult {
+export interface PaymentResult {
   orderId: number;
   txnRef?: string;
   paid: boolean;
@@ -311,11 +342,15 @@ export const orderApi = {
     }),
 };
 
+const gatewayPath = (m: OnlineMethod) => m.toLowerCase();
+
 export const paymentApi = {
-  /** Same link is returned while it is still valid, so retrying never double-charges. */
-  vnpayLink: (orderId: number) => api<VnpayLink>(`/orders/${orderId}/payments/vnpay`, { method: "POST", auth: true }),
-  /** Forward VNPay's return query string untouched — the server verifies its signature. */
-  vnpayReturn: (search: string) => api<VnpayResult>(`/payments/vnpay/return${search.startsWith("?") ? search : `?${search}`}`),
+  /** Same link is returned while it is still valid (15 min), so retrying never double-charges. */
+  link: (method: OnlineMethod, orderId: number) =>
+    api<PaymentLink>(`/orders/${orderId}/payments/${gatewayPath(method)}`, { method: "POST", auth: true }),
+  /** Forward the gateway's return query string untouched — the server verifies its signature. */
+  verifyReturn: (method: OnlineMethod, search: string) =>
+    api<PaymentResult>(`/payments/${gatewayPath(method)}/return${search.startsWith("?") ? search : `?${search}`}`),
 };
 
 export const inventoryApi = {

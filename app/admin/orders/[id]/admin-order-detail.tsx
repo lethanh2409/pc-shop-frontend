@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { formatDateTime, NEXT_STATUSES, ORDER_STATUS, orderApi } from "@/lib/shop";
+import { formatDateTime, GATEWAY_NAME, isOnlineMethod, NEXT_STATUSES, ORDER_STATUS, orderApi } from "@/lib/shop";
 import type { OrderStatus } from "@/lib/shop";
 import { useAsync } from "@/lib/use-async";
 import {
@@ -33,15 +33,17 @@ export function AdminOrderDetail() {
   const notice = useNotice();
 
   async function change(status: OrderStatus) {
-    const onlineUnpaid = order!.paymentMethod === "VNPAY" && order!.paymentStatus !== "PAID";
-    const onlinePaid = order!.paymentMethod === "VNPAY" && order!.paymentStatus === "PAID";
+    const pm = order!.paymentMethod;
+    const gateway = isOnlineMethod(pm) ? GATEWAY_NAME[pm] : null;
+    const onlineUnpaid = gateway !== null && order!.paymentStatus !== "PAID";
+    const onlinePaid = gateway !== null && order!.paymentStatus === "PAID";
     if (status === "CANCELLED") {
       const msg = onlinePaid
-        ? "Đơn này đã thanh toán qua VNPay. Huỷ đơn thì bạn cần hoàn tiền cho khách. Tiếp tục huỷ?"
+        ? `Đơn này đã thanh toán qua ${gateway}. Huỷ đơn thì bạn cần hoàn tiền cho khách. Tiếp tục huỷ?`
         : "Huỷ đơn hàng này?";
       if (!confirm(msg)) return;
     }
-    if (status === "CONFIRMED" && onlineUnpaid && !confirm("Khách chưa thanh toán VNPay cho đơn này. Vẫn xác nhận đơn?")) return;
+    if (status === "CONFIRMED" && onlineUnpaid && !confirm(`Khách chưa thanh toán ${gateway} cho đơn này. Vẫn xác nhận đơn?`)) return;
     if (note.length > 255) return notice.show("error", "Ghi chú tối đa 255 ký tự");
     setBusy(status);
     try {

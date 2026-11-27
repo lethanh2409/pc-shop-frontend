@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
-import { canPayOnline, formatDateTime, orderApi, VNPAY_PAY_WINDOW_MIN } from "@/lib/shop";
+import { canPayOnline, formatDateTime, GATEWAY_NAME, isOnlineMethod, ONLINE_PAY_WINDOW_MIN, orderApi } from "@/lib/shop";
 import type { Order } from "@/lib/shop";
-import { VnpayButton } from "@/components/vnpay-button";
+import { PayButton } from "@/components/online-payment";
 import { useAsync } from "@/lib/use-async";
 import { Modal } from "@/components/modal";
 import { ReviewAction } from "./review-action";
@@ -55,9 +55,12 @@ export function OrderDetail() {
   return (
     <>
       {placed && payErr && (
-        <Alert>Đơn hàng đã được tạo nhưng chưa mở được cổng VNPay. Bạn có thể thanh toán lại ngay bên dưới.</Alert>
+        <Alert>
+          Đơn hàng đã được tạo nhưng chưa mở được cổng {isOnlineMethod(order.paymentMethod) ? GATEWAY_NAME[order.paymentMethod] : "thanh toán"}. Bạn
+          có thể thanh toán lại ngay bên dưới.
+        </Alert>
       )}
-      {placed && !payErr && order.paymentMethod !== "VNPAY" && (
+      {placed && !payErr && !isOnlineMethod(order.paymentMethod) && (
         <div className="mb-6 flex items-center gap-4 rounded-2xl border border-success/30 bg-success/10 p-5">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-success text-2xl text-white">✓</span>
           <div>
@@ -136,24 +139,26 @@ export function OrderDetail() {
 }
 
 function PayPanel({ order }: { order: Order }) {
+  if (!isOnlineMethod(order.paymentMethod)) return null;
+  const method = order.paymentMethod;
   const failed = order.paymentStatus === "FAILED";
   const created = order.createdAt ? new Date(order.createdAt) : null;
   const deadline =
-    created && !Number.isNaN(created.getTime()) ? new Date(created.getTime() + VNPAY_PAY_WINDOW_MIN * 60_000) : null;
+    created && !Number.isNaN(created.getTime()) ? new Date(created.getTime() + ONLINE_PAY_WINDOW_MIN * 60_000) : null;
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
       <div className="min-w-0">
         <p className="text-lg font-bold">{failed ? "Thanh toán chưa thành công" : "Đơn hàng đang chờ thanh toán"}</p>
         <p className="text-sm text-muted">
           {failed ? "Lần thanh toán trước không thành công. " : ""}
-          Vui lòng thanh toán qua VNPay
+          Vui lòng thanh toán qua {GATEWAY_NAME[method]}
           {deadline
             ? ` trước ${deadline.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} ${deadline.toLocaleDateString("vi-VN")}`
-            : ` trong ${VNPAY_PAY_WINDOW_MIN} phút kể từ lúc đặt`}
+            : ` trong ${ONLINE_PAY_WINDOW_MIN} phút kể từ lúc đặt`}
           , quá hạn đơn sẽ tự huỷ.
         </p>
       </div>
-      <VnpayButton orderId={order.id} label={failed ? "Thanh toán lại" : "Thanh toán ngay"} />
+      <PayButton method={method} orderId={order.id} label={failed ? "Thanh toán lại" : "Thanh toán ngay"} />
     </div>
   );
 }

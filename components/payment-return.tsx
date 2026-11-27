@@ -5,34 +5,51 @@ import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { formatPrice } from "@/lib/catalog";
-import { paymentApi, VNPAY_RESPONSE } from "@/lib/shop";
-import type { VnpayResult } from "@/lib/shop";
-import { Spinner } from "@/components/ui";
-import { VnpayButton } from "@/components/vnpay-button";
+import { GATEWAY_NAME, GATEWAY_RESPONSE, paymentApi } from "@/lib/shop";
+import type { OnlineMethod, PaymentResult } from "@/lib/shop";
+import { PayButton } from "./online-payment";
+import { Spinner } from "./ui";
+
+/** How to read each gateway's return query (amount + required signature params). */
+const GATEWAY_QUERY: Record<OnlineMethod, { required: string[]; amount: (p: URLSearchParams) => number | null }> = {
+  VNPAY: {
+    required: ["vnp_TxnRef", "vnp_SecureHash"],
+    amount: (p) => {
+      const v = Number(p.get("vnp_Amount"));
+      return Number.isFinite(v) && v > 0 ? v / 100 : null; // VNPay sends amount × 100
+    },
+  },
+  MOMO: {
+    required: ["orderId", "signature"],
+    amount: (p) => {
+      const v = Number(p.get("amount"));
+      return Number.isFinite(v) && v > 0 ? v : null;
+    },
+  },
+};
 
 type State =
   | { kind: "loading" }
-  | { kind: "done"; result: VnpayResult; amount: number | null }
+  | { kind: "done"; result: PaymentResult; amount: number | null }
   | { kind: "error"; message: string };
 
 const linkCls =
   "inline-flex h-11 items-center justify-center rounded-lg border border-border bg-surface px-5 font-semibold hover:bg-surface-muted";
 
-export function VnpayReturn() {
+export function PaymentReturn({ method }: { method: OnlineMethod }) {
   const { status } = useAuth();
   const [state, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {
-    // Send VNPay's query string exactly as received — re-encoding it would break the signature.
+    // Send the gateway's query string exactly as received — re-encoding it would break the signature.
     const search = window.location.search;
     const params = new URLSearchParams(search);
-    const rawAmount = Number(params.get("vnp_Amount"));
-    const amount = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount / 100 : null; // VNPay sends amount × 100
+    const q = GATEWAY_QUERY[method];
+    const amount = q.amount(params);
     let cancelled = false;
-    const call =
-      params.get("vnp_TxnRef") && params.get("vnp_SecureHash")
-        ? paymentApi.vnpayReturn(search)
-        : Promise.reject(new Error("Thiếu thông tin giao dịch từ VNPay."));
+    const call = q.required.every((k) => params.get(k))
+      ? paymentApi.verifyReturn(method, search)
+      : Promise.reject(new Error(`Thiếu thông tin giao dịch từ ${GATEWAY_NAME[method]}.`));
     call
       .then((result) => !cancelled && setState({ kind: "done", result, amount }))
       .catch((err) => {
@@ -48,7 +65,7 @@ export function VnpayReturn() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [method]);
 
   if (state.kind === "loading") {
     return (
@@ -110,7 +127,7 @@ export function VnpayReturn() {
     );
   }
 
-  const reason = (result.responseCode && VNPAY_RESPONSE[result.responseCode]) || "Giao dịch chưa hoàn tất.";
+  const reason = (result.responseCode && GATEWAY_RESPONSE[method][result.responseCode]) || "Giao dịch chưa hoàn tất.";
   return (
     <Card>
       <Icon tone="danger">✕</Icon>
@@ -120,7 +137,7 @@ export function VnpayReturn() {
         Đơn hàng <b className="text-foreground">#{result.orderId}</b> vẫn được giữ, bạn có thể thanh toán lại.
       </p>
       <div className="mt-6 flex flex-wrap items-start justify-center gap-2">
-        {status === "authenticated" && <VnpayButton orderId={result.orderId} label="Thanh toán lại" />}
+        {status === "authenticated" && <PayButton method={method} orderId={result.orderId} label="Thanh toán lại" />}
         <Link href={orderHref} className={linkCls}>
           Xem đơn hàng
         </Link>
