@@ -7,7 +7,7 @@ import { ApiError } from "@/lib/api";
 import { discountPercent, formatPrice, productApi } from "@/lib/catalog";
 import type { Product } from "@/lib/catalog";
 import { useAsync } from "@/lib/use-async";
-import { ProductCard } from "@/components/product-card";
+import { BoughtTogether, RelatedProducts } from "@/components/recommendations";
 import { AddToCart } from "./add-to-cart";
 import { ProductReviews } from "@/components/reviews";
 import { WishlistButton } from "@/components/wishlist-button";
@@ -194,25 +194,12 @@ function ProductView({ product: p }: { product: Product }) {
         </section>
       </div>
 
+      <BoughtTogether key={`bt-${p.id}`} product={p} />
+
       <ProductReviews productId={p.id} />
 
-      {p.categoryId && <Related categoryId={p.categoryId} excludeId={p.id} />}
+      <RelatedProducts productId={p.id} />
     </>
   );
 }
 
-function Related({ categoryId, excludeId }: { categoryId: number; excludeId: number }) {
-  const { data } = useAsync(`related:${categoryId}`, () => productApi.search({ categoryId, size: 5 }));
-  const items = data?.content.filter((x) => x.id !== excludeId).slice(0, 4) ?? [];
-  if (!items.length) return null;
-  return (
-    <section className="mt-10">
-      <h2 className="mb-4 text-xl font-bold">Sản phẩm tương tự</h2>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {items.map((x) => (
-          <ProductCard key={x.id} product={x} />
-        ))}
-      </div>
-    </section>
-  );
-}

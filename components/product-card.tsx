@@ -4,7 +4,17 @@ import type { Product } from "@/lib/catalog";
 import { RemoteImage } from "./ui";
 import { WishlistButton } from "./wishlist-button";
 
-export function ProductCard({ product: p }: { product: Product }) {
+export function ProductCard({
+  product: p,
+  soldQuantity,
+  rank,
+}: {
+  product: Product;
+  /** "Đã bán N" under the price (best sellers). */
+  soldQuantity?: number;
+  /** Ranking chip on the image (trending). */
+  rank?: number;
+}) {
   const pct = discountPercent(p);
   const soldOut = p.status === "OUT_OF_STOCK";
   return (
@@ -19,6 +29,11 @@ export function ProductCard({ product: p }: { product: Product }) {
           alt={p.productName}
           className={`aspect-square w-full transition group-hover:scale-105 ${soldOut ? "opacity-50" : ""}`}
         />
+        {rank !== undefined && (
+          <span className="absolute bottom-2 right-2 grid h-7 min-w-7 place-items-center rounded-full bg-ink px-1.5 text-xs font-bold text-white">
+            #{rank}
+          </span>
+        )}
         {pct !== null && pct > 0 && (
           <span className="absolute left-2 top-2 rounded-md bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
             -{pct}%
@@ -39,6 +54,9 @@ export function ProductCard({ product: p }: { product: Product }) {
           <p className="text-lg font-bold text-primary tabular-nums">{formatPrice(p.finalPrice)}</p>
           {p.discountPrice !== null && (
             <p className="text-xs text-muted line-through tabular-nums">{formatPrice(p.price)}</p>
+          )}
+          {soldQuantity !== undefined && soldQuantity > 0 && (
+            <p className="mt-1 text-xs text-muted">Đã bán {soldQuantity.toLocaleString("vi-VN")}</p>
           )}
         </div>
       </div>

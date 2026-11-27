@@ -8,6 +8,7 @@ import { categoryApi, productApi, qs } from "@/lib/catalog";
 import type { Brand, Category, Page } from "@/lib/types";
 import { useAsync } from "@/lib/use-async";
 import { ProductCard, ProductGridSkeleton } from "@/components/product-card";
+import { CategoryBestSellers } from "@/components/recommendations";
 import { Alert, EmptyState, Pagination } from "@/components/ui";
 
 const SORTS = [
@@ -129,6 +130,10 @@ export function ProductBrowser() {
             ))}
           </select>
         </div>
+
+        {q.categoryId && !q.keyword && q.page === 0 && (
+          <CategoryBestSellers key={q.categoryId} categoryId={q.categoryId} categoryName={catName} />
+        )}
 
         {products.error ? (
           <Alert>{products.error}</Alert>
