@@ -172,6 +172,52 @@ export interface Order {
   history: OrderHistory[];
 }
 
+export interface AdminOrderQuery {
+  keyword?: string;
+  status?: string;
+  paymentStatus?: string;
+  paymentMethod?: string;
+  from?: string;
+  to?: string;
+  page: number;
+  size?: number;
+}
+
+export type StockTxType = "IMPORT" | "EXPORT" | "ADJUST" | "RETURN";
+
+export const STOCK_TX_TYPE: Record<StockTxType, { label: string; className: string }> = {
+  IMPORT: { label: "Nhập kho", className: "bg-success/15 text-success" },
+  EXPORT: { label: "Xuất kho", className: "bg-blue-500/15 text-blue-600 dark:text-blue-400" },
+  ADJUST: { label: "Kiểm kê", className: "bg-amber-500/15 text-amber-600 dark:text-amber-400" },
+  RETURN: { label: "Hàng trả về", className: "bg-violet-500/15 text-violet-600 dark:text-violet-400" },
+};
+
+export interface StockTransaction {
+  id: number;
+  productId: number;
+  productName: string;
+  sku?: string;
+  type: StockTxType;
+  quantity: number;
+  /** Signed effect on stock: +3 import, −2 export, −1 adjust. */
+  stockChange: number;
+  referenceType?: string | null;
+  referenceId?: number | null;
+  note?: string | null;
+  /** Admin username; null = system (order shipping) or legacy rows. */
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export interface StockHistoryQuery {
+  productId?: number | string;
+  type?: string;
+  from?: string;
+  to?: string;
+  page: number;
+  size?: number;
+}
+
 export interface Inventory {
   productId?: number;
   quantity: number;
@@ -342,9 +388,23 @@ export const orderApi = {
   cancelMine: async (id: number, reason?: string) =>
     api<unknown>(`/orders/${id}/cancel`, { method: "POST", body: reason ? { reason } : {}, auth: true }),
 
-  searchAdmin: async (status: string, page: number, size = 20) =>
+  /** All filters optional and combinable; from/to are order dates (yyyy-MM-dd), inclusive. */
+  searchAdmin: async (q: AdminOrderQuery) =>
     normalizePage(
-      await api<Page<unknown>>(`/admin/orders${qs({ status, page, size, sort: "createdAt,desc" })}`, { auth: true }),
+      await api<Page<unknown>>(
+        `/admin/orders${qs({
+          keyword: q.keyword,
+          status: q.status,
+          paymentStatus: q.paymentStatus,
+          paymentMethod: q.paymentMethod,
+          from: q.from,
+          to: q.to,
+          page: q.page,
+          size: q.size ?? 20,
+          sort: "createdAt,desc",
+        })}`,
+        { auth: true },
+      ),
       normalizeOrder,
     ),
   byIdAdmin: async (id: number | string) => normalizeOrder(await api<unknown>(`/admin/orders/${id}`, { auth: true })),
@@ -377,6 +437,12 @@ export const inventoryApi = {
         body: { quantity, ...(note ? { note } : {}) },
         auth: true,
       }),
+    ),
+  /** Newest first (fixed order). Reservations are not stock movements, so they are not listed. */
+  history: (q: StockHistoryQuery) =>
+    api<Page<StockTransaction>>(
+      `/admin/inventory/transactions${qs({ productId: q.productId, type: q.type, from: q.from, to: q.to, page: q.page, size: q.size ?? 20 })}`,
+      { auth: true },
     ),
   adjust: async (productId: number, delta: number, note: string) =>
     normalizeInventory(

@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError } from "@/lib/api";
-import { inventoryApi } from "@/lib/shop";
+import { formatDateTime, inventoryApi } from "@/lib/shop";
 import type { Inventory } from "@/lib/shop";
 import { useAsync } from "@/lib/use-async";
 import { Alert, Button, Field, Spinner } from "@/components/ui";
+import { StockChange, StockTypeBadge, TxReference } from "../inventory/stock-history";
 
 type Mode = "import" | "adjust";
 
@@ -20,6 +22,8 @@ export function InventoryPanel({ productId, onChanged }: { productId: number; on
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [historyTick, setHistoryTick] = useState(0);
+  const history = useAsync(`inv-history:${productId}:${historyTick}`, () => inventoryApi.history({ productId, page: 0, size: 5 }));
 
   const current = inv ?? data;
 
@@ -50,6 +54,7 @@ export function InventoryPanel({ productId, onChanged }: { productId: number; on
       setSuccess(mode === "import" ? `Đã nhập thêm ${n} sản phẩm.` : `Đã điều chỉnh ${n > 0 ? "+" : ""}${n}.`);
       setAmount("");
       setNote("");
+      setHistoryTick((t) => t + 1);
       onChanged();
     } catch (err) {
       if (err instanceof ApiError) {
@@ -123,6 +128,42 @@ export function InventoryPanel({ productId, onChanged }: { productId: number; on
       <p className="text-xs text-muted">
         Hết hàng sản phẩm tự chuyển sang “Hết hàng”; nhập thêm sẽ tự mở bán lại.
       </p>
+
+      <div className="border-t border-border pt-4">
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="text-sm font-semibold">Giao dịch gần đây</h3>
+          <Link href={`/admin/inventory?productId=${productId}`} className="text-xs font-semibold text-primary hover:underline">
+            Xem tất cả →
+          </Link>
+        </div>
+        {history.error ? (
+          <p className="text-sm text-danger">{history.error}</p>
+        ) : !history.data ? (
+          <Spinner className="h-4 w-4 text-muted" />
+        ) : history.data.content.length === 0 ? (
+          <p className="text-sm text-muted">Chưa có giao dịch kho.</p>
+        ) : (
+          <ul className="divide-y divide-border text-sm">
+            {history.data.content.map((tx) => (
+              <li key={tx.id} className="flex items-start gap-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StockTypeBadge type={tx.type} />
+                    <span className="text-xs text-muted">{formatDateTime(tx.createdAt)}</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-muted">
+                    {tx.note}
+                    {tx.note && tx.referenceType ? " · " : ""}
+                    <TxReference tx={tx} />
+                    {tx.createdBy ? ` · @${tx.createdBy}` : ""}
+                  </p>
+                </div>
+                <StockChange value={tx.stockChange} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
