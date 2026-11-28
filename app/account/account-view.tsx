@@ -81,7 +81,12 @@ export function AccountView() {
       </div>
 
       <div className="mt-6 rounded-2xl border border-border bg-surface">
-        <h2 className="border-b border-border px-6 py-4 font-semibold">Thông tin tài khoản</h2>
+        <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
+          <h2 className="font-semibold">Thông tin tài khoản</h2>
+          <Link href="/account/settings" className="text-sm font-semibold text-primary hover:underline">
+            Chỉnh sửa
+          </Link>
+        </div>
         <dl className="divide-y divide-border">
           {rows.map(([label, value]) => (
             <div key={label} className="grid grid-cols-3 gap-4 px-6 py-3.5 text-sm">

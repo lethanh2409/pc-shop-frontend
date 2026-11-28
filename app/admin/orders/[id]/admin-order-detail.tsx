@@ -76,6 +76,14 @@ export function AdminOrderDetail() {
         <p className="text-sm text-muted">
           Đặt lúc {formatDateTime(order.createdAt)}
           {order.customer ? ` · Tài khoản @${order.customer}` : ""}
+          {order.userId && (
+            <>
+              {" · "}
+              <Link href={`/admin/users/${order.userId}`} className="font-semibold text-primary hover:underline">
+                Xem khách hàng →
+              </Link>
+            </>
+          )}
         </p>
       </div>
       {notice.node}

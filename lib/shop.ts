@@ -159,6 +159,8 @@ export interface Order {
   address?: string;
   note?: string | null;
   customer?: string;
+  /** Owner of the order (admin order detail). */
+  userId?: number;
   subtotal: number;
   couponCode?: string | null;
   discountAmount: number;
@@ -285,6 +287,7 @@ export function normalizeOrder(o: any): Order {
     address: o.address ?? o.shippingAddress,
     note: o.note,
     customer: o.username ?? o.customerUsername ?? o.user?.username ?? o.customer?.username,
+    userId: num(o.userId ?? o.user?.id),
     subtotal,
     couponCode: o.couponCode ?? null,
     discountAmount,

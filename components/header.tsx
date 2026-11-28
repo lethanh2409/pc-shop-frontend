@@ -223,6 +223,14 @@ function UserArea() {
           >
             Tài khoản của tôi
           </Link>
+          <Link
+            href="/account/settings"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="block px-4 py-2.5 text-sm hover:bg-surface-muted"
+          >
+            Cài đặt tài khoản
+          </Link>
           <button
             role="menuitem"
             onClick={handleLogout}
