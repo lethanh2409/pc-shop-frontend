@@ -182,7 +182,55 @@ export const buildApi = {
   addToCart: async (id: number) =>
     normalizeCart(await api<unknown>(`/builds/${id}/add-to-cart`, { method: "POST", auth: true })),
   remove: (id: number) => api<void>(`/builds/${id}`, { method: "DELETE", auth: true }),
+  /** Public: a full compatible build for a budget and a use case. Nothing is saved. */
+  recommend: async (budget: number, useCase: UseCase): Promise<Recommendation> => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const r = await api<any>("/builds/recommend", { method: "POST", body: { budget, useCase } });
+    const b = normalizeBuild(r);
+    return {
+      useCase: r.useCase ?? useCase,
+      budget: Number(r.budget ?? budget),
+      items: b.items,
+      totalPrice: b.totalPrice,
+      remainingBudget: Number(r.remainingBudget ?? Math.max(0, budget - b.totalPrice)),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      allocations: (r.allocations ?? []).filter((a: any) => isSlot(a.slot)).map((a: any) => ({
+        slot: a.slot as Slot,
+        target: Number(a.target ?? 0),
+        spent: Number(a.spent ?? 0),
+      })),
+      compatibility: b.compatibility,
+    };
+  },
 };
+
+// ---- recommendation ---------------------------------------------------------
+
+export type UseCase = "GAMING" | "OFFICE" | "WORKSTATION";
+
+export const USE_CASES: { value: UseCase; label: string; hint: string }[] = [
+  { value: "GAMING", label: "Chơi game", hint: "Dồn ngân sách cho card đồ hoạ, sau đó tới CPU" },
+  { value: "OFFICE", label: "Văn phòng, học tập", hint: "Không cần VGA rời, ưu tiên SSD và RAM" },
+  { value: "WORKSTATION", label: "Đồ hoạ, dựng phim", hint: "CPU nhiều nhân, RAM từ 32 GB, có VGA" },
+];
+
+export interface SlotAllocation {
+  slot: Slot;
+  /** The slot's share of the budget. */
+  target: number;
+  /** Price of the part chosen for the slot. */
+  spent: number;
+}
+
+export interface Recommendation {
+  useCase: UseCase;
+  budget: number;
+  items: BuildItem[];
+  totalPrice: number;
+  remainingBudget: number;
+  allocations: SlotAllocation[];
+  compatibility: Compatibility | null;
+}
 
 // ---- guest draft (localStorage) -------------------------------------------
 

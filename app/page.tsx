@@ -76,6 +76,12 @@ function Hero() {
             >
               Tự build PC
             </Link>
+            <Link
+              href="/build/recommend"
+              className="rounded-lg border border-white/25 px-6 py-3 font-semibold transition hover:bg-white/10"
+            >
+              Gợi ý theo ngân sách
+            </Link>
           </div>
         </div>
         <PcIllustration />
