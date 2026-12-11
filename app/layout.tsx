@@ -4,9 +4,11 @@ import { Suspense } from "react";
 import { AuthProvider } from "@/lib/auth-context";
 import { CartProvider } from "@/lib/cart-context";
 import { WishlistProvider } from "@/lib/wishlist-context";
+import { CompareProvider } from "@/lib/compare-context";
 import { Header } from "@/components/header";
 import { EmailVerifyBanner } from "@/components/email-verify-banner";
 import { Footer } from "@/components/footer";
+import { CompareBar } from "@/components/compare-bar";
 import "./globals.css";
 
 const beVietnam = Be_Vietnam_Pro({
@@ -30,12 +32,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AuthProvider>
           <CartProvider>
             <WishlistProvider>
-              <Header />
-              <Suspense fallback={null}>
-                <EmailVerifyBanner />
-              </Suspense>
-              <main className="flex-1">{children}</main>
-              <Footer />
+              <CompareProvider>
+                <Header />
+                <Suspense fallback={null}>
+                  <EmailVerifyBanner />
+                </Suspense>
+                <main className="flex-1">{children}</main>
+                <Footer />
+                {/* usePathname() is a runtime value: Suspense lets the rest of the page prerender */}
+                <Suspense fallback={null}>
+                  <CompareBar />
+                </Suspense>
+              </CompareProvider>
             </WishlistProvider>
           </CartProvider>
         </AuthProvider>
