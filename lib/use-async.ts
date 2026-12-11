@@ -5,11 +5,17 @@ import { useCallback, useEffect, useState } from "react";
 /**
  * Runs `fn` whenever `key` changes (or `reload()` is called). Previous data is
  * kept while reloading so tables don't flash. Pass `key = null` to skip.
+ *
+ * `initial` (e.g. data a Server Component already fetched) is shown right away
+ * and refreshed in the background, so the first paint already has content.
  */
-export function useAsync<T>(key: string | null, fn: () => Promise<T>) {
+export function useAsync<T>(key: string | null, fn: () => Promise<T>, initial?: T) {
   const [tick, setTick] = useState(0);
   const fullKey = key === null ? null : `${key}#${tick}`;
-  const [res, setRes] = useState<{ key: string | null; data?: T; error?: string }>({ key: null });
+  const [res, setRes] = useState<{ key: string | null; data?: T; error?: string }>(() => ({
+    key: null,
+    data: initial,
+  }));
 
   useEffect(() => {
     if (fullKey === null) return;
