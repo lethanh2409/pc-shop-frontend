@@ -65,7 +65,7 @@ export function BrandGrid() {
           className="flex h-24 flex-col items-center justify-center gap-2 rounded-xl border border-border bg-surface p-3 transition hover:border-primary/40 hover:shadow-md"
           title={b.brandName}
         >
-          {b.image && <RemoteImage src={b.image} alt={b.brandName} className="h-10 w-full" />}
+          {b.image && <RemoteImage src={b.image} alt={b.brandName} sizes="160px" className="h-10 w-full" />}
           <span className="text-sm font-semibold">{b.brandName}</span>
         </Link>
       ))}

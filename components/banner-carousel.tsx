@@ -34,7 +34,7 @@ export function BannerCarousel() {
       <div className="flex transition-transform duration-500" style={{ transform: `translateX(-${current * 100}%)` }}>
         {banners.map((b, i) => (
           <div key={b.id} className="w-full shrink-0" aria-hidden={i !== current}>
-            <BannerSlide banner={b} focusable={i === current} />
+            <BannerSlide banner={b} focusable={i === current} first={i === 0} />
           </div>
         ))}
       </div>
@@ -71,8 +71,16 @@ export function BannerCarousel() {
   );
 }
 
-function BannerSlide({ banner: b, focusable }: { banner: Banner; focusable: boolean }) {
-  const img = <RemoteImage src={b.image} alt={b.title} className="aspect-[3/1] w-full !object-cover" />;
+function BannerSlide({ banner: b, focusable, first }: { banner: Banner; focusable: boolean; first: boolean }) {
+  const img = (
+    <RemoteImage
+      src={b.image}
+      alt={b.title}
+      sizes="(min-width: 1280px) 1248px, 100vw"
+      priority={first}
+      className="aspect-[3/1] w-full !object-cover"
+    />
+  );
   if (!b.link || !isSafeLink(b.link)) return img;
   const tab = focusable ? undefined : -1;
   return b.link.startsWith("/") ? (

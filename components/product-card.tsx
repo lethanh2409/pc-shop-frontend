@@ -27,6 +27,7 @@ export function ProductCard({
         <RemoteImage
           src={p.thumbnail}
           alt={p.productName}
+          sizes="(min-width: 1280px) 256px, (min-width: 640px) 30vw, 45vw"
           className={`aspect-square w-full transition group-hover:scale-105 ${soldOut ? "opacity-50" : ""}`}
         />
         {rank !== undefined && (

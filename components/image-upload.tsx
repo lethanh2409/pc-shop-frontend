@@ -93,7 +93,7 @@ export function ImageInput({
           }`}
           aria-label={value ? "Đổi ảnh" : "Tải ảnh lên"}
         >
-          {value ? <RemoteImage src={value} alt={label} className="absolute inset-0 h-full w-full bg-white" /> : <span className="text-2xl">+</span>}
+          {value ? <RemoteImage src={value} alt={label} sizes="256px" className="absolute inset-0 h-full w-full bg-white" /> : <span className="text-2xl">+</span>}
           {up.busy && (
             <span className="absolute inset-0 grid place-items-center bg-surface/80">
               <Spinner className="h-5 w-5" />
