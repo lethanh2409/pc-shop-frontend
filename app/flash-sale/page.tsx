@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { FlashSalePage } from "@/components/flash-sale";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Flash Sale",
   description: "Săn deal linh kiện PC giá sốc theo khung giờ, số lượng có hạn.",
-};
+  path: "/flash-sale",
+});
 
 export default function FlashSaleRoute() {
   return (

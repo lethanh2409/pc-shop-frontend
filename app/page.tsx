@@ -1,9 +1,17 @@
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+import { SITE_DESCRIPTION } from "@/lib/site";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BannerCarousel } from "@/components/banner-carousel";
 import { BrandGrid, CategoryGrid, NewProducts } from "@/components/catalog";
 import { BestSellersSection, TrendingSection } from "@/components/recommendations";
 import { FlashSaleSection } from "@/components/flash-sale";
+
+export const metadata: Metadata = pageMetadata({
+  description: SITE_DESCRIPTION,
+  path: "/",
+});
 
 export default function Home() {
   return (
