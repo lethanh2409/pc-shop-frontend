@@ -3,6 +3,7 @@ import { discountPercent, formatPrice } from "@/lib/catalog";
 import type { Product } from "@/lib/catalog";
 import { RemoteImage } from "./ui";
 import { WishlistButton } from "./wishlist-button";
+import { CompareButton } from "./compare-button";
 
 export function ProductCard({
   product: p,
@@ -61,8 +62,9 @@ export function ProductCard({
         </div>
       </div>
     </Link>
-      <div className="absolute right-2 top-2">
+      <div className="absolute right-2 top-2 flex flex-col gap-1.5">
         <WishlistButton productId={p.id} />
+        <CompareButton product={p} />
       </div>
     </div>
   );
