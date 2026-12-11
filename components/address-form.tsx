@@ -21,15 +21,23 @@ export function validateAddress(a: AddressInput): Record<string, string> {
   return e;
 }
 
-/** Create or edit an address in the book. */
+/**
+ * Create or edit an address in the book.
+ *
+ * `embedded`: the form sits inside another <form> (checkout). HTML forbids nested forms: the
+ * browser would submit the inner one natively (a GET reload with the fields in the URL) instead
+ * of calling onSubmit. Embedded, it renders a <div> and saves from a plain button click.
+ */
 export function AddressForm({
   address,
   defaults,
   onSaved,
+  embedded = false,
 }: {
   address?: Address | null;
   defaults?: Partial<AddressInput>;
   onSaved: (a: Address) => void;
+  embedded?: boolean;
 }) {
   const [form, setForm] = useState<AddressInput>({
     receiverName: address?.receiverName ?? defaults?.receiverName ?? "",
@@ -45,8 +53,8 @@ export function AddressForm({
 
   const set = (k: keyof AddressInput) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function submit(e?: FormEvent) {
+    e?.preventDefault();
     const trimmed: AddressInput = {
       receiverName: form.receiverName.trim(),
       phone: form.phone.trim(),
@@ -76,8 +84,8 @@ export function AddressForm({
     }
   }
 
-  return (
-    <form onSubmit={submit} noValidate className="space-y-4">
+  const fields = (
+    <>
       {error && <Alert>{error}</Alert>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Họ tên người nhận" name="receiverName" required autoComplete="name" value={form.receiverName} onChange={set("receiverName")} error={errors.receiverName} />
@@ -98,10 +106,18 @@ export function AddressForm({
         </label>
       )}
       <div className="flex justify-end">
-        <Button type="submit" loading={saving}>
+        <Button type={embedded ? "button" : "submit"} loading={saving} onClick={embedded ? () => submit() : undefined}>
           {address ? "Lưu địa chỉ" : "Thêm địa chỉ"}
         </Button>
       </div>
+    </>
+  );
+
+  return embedded ? (
+    <div className="space-y-4">{fields}</div>
+  ) : (
+    <form onSubmit={submit} noValidate className="space-y-4">
+      {fields}
     </form>
   );
 }
