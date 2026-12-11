@@ -11,6 +11,7 @@ import { BoughtTogether, RelatedProducts } from "@/components/recommendations";
 import { AddToCart } from "./add-to-cart";
 import { ProductReviews } from "@/components/reviews";
 import { WishlistButton } from "@/components/wishlist-button";
+import { CompareButton } from "@/components/compare-button";
 import { ProductFlashBox } from "@/components/flash-sale";
 import { Alert, RemoteImage, Spinner } from "@/components/ui";
 
@@ -108,7 +109,10 @@ function ProductView({ product: p, onRefresh }: { product: Product; onRefresh: (
           )}
           <div className="mt-1 flex items-start justify-between gap-3">
             <h1 className="text-2xl font-bold leading-tight sm:text-3xl">{p.productName}</h1>
-            <WishlistButton productId={p.id} variant="full" />
+            <div className="flex shrink-0 gap-2">
+              <CompareButton product={p} variant="full" />
+              <WishlistButton productId={p.id} variant="full" />
+            </div>
           </div>
           <p className="mt-2 text-sm text-muted">
             Mã SP: <span className="font-medium text-foreground">{p.sku}</span>
