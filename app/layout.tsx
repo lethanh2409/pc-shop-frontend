@@ -7,6 +7,7 @@ import { WishlistProvider } from "@/lib/wishlist-context";
 import { Header } from "@/components/header";
 import { EmailVerifyBanner } from "@/components/email-verify-banner";
 import { Footer } from "@/components/footer";
+import { ChatWidget } from "@/components/chat-widget";
 import "./globals.css";
 
 const beVietnam = Be_Vietnam_Pro({
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </Suspense>
               <main className="flex-1">{children}</main>
               <Footer />
+              <ChatWidget />
             </WishlistProvider>
           </CartProvider>
         </AuthProvider>
