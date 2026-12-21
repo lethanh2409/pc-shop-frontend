@@ -160,7 +160,7 @@ export function ProductReviews({ productId }: { productId: number }) {
           className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4"
           aria-label="Đóng ảnh"
         >
-          <RemoteImage src={zoom} alt="Ảnh đánh giá" className="max-h-[85vh] max-w-full rounded-lg" />
+          <RemoteImage src={zoom} alt="Ảnh đánh giá" sizes="90vw" className="max-h-[85vh] max-w-full rounded-lg" />
         </button>
       )}
     </section>

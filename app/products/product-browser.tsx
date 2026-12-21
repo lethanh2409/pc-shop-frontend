@@ -74,6 +74,10 @@ export function ProductBrowser() {
   const brandName = brands.data?.content.find((b) => String(b.id) === q.brandId)?.brandName;
   const title = q.keyword ? `Kết quả cho “${q.keyword}”` : (catName ?? brandName ?? "Tất cả sản phẩm");
   const hasFilters = !!(q.keyword || q.categoryId || q.brandId || q.minPrice || q.maxPrice || spec.length);
+  const activeFilterCount = [q.categoryId, q.brandId, q.minPrice || q.maxPrice].filter(Boolean).length + Object.keys(specs).length;
+  // Mobile: filters collapse behind a button so products come first and the
+  // category/brand lists loading in do not push the grid down (layout shift).
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const allBrands = (brands.data?.content ?? []).map((b): { id: number; name: string; count?: number } => ({ id: b.id, name: b.brandName }));
   // In a category: only its brands, plus the selected one so it can be unselected.
@@ -85,74 +89,86 @@ export function ProductBrowser() {
     <div className="flex flex-col gap-6 lg:flex-row">
       <aside className="space-y-5 lg:w-64 lg:shrink-0">
         <SearchBox key={q.keyword} initial={q.keyword} onSearch={(keyword) => update({ keyword })} />
-        <FilterGroup title="Danh mục">
-          <CategoryTree
-            categories={categories.data ?? []}
-            selected={q.categoryId}
-            onSelect={(categoryId) => update({ categoryId })}
-          />
-        </FilterGroup>
-        <FilterGroup title="Thương hiệu">
-          <div className="flex flex-wrap gap-1.5">
-            {brandOptions.map((b) => (
-              <Chip
-                key={b.id}
-                active={q.brandId === String(b.id)}
-                onClick={() => update({ brandId: q.brandId === String(b.id) ? "" : b.id })}
-              >
-                {b.name}
-                {b.count !== undefined && <span className="opacity-70"> ({b.count})</span>}
-              </Chip>
-            ))}
-          </div>
-        </FilterGroup>
-        <FilterGroup title="Khoảng giá">
-          <div className="flex flex-col gap-1">
-            {PRICE_RANGES.map((r) => {
-              const active = q.minPrice === r.min && q.maxPrice === r.max;
-              return (
-                <label key={r.label} className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm hover:text-primary">
-                  <input
-                    type="radio"
-                    name="price"
-                    className="accent-primary"
-                    checked={active}
-                    onChange={() => update({ minPrice: r.min, maxPrice: r.max })}
-                  />
-                  {r.label}
-                </label>
-              );
-            })}
-          </div>
-          <div className="mt-2">
-            <RangeForm
-              key={`${q.minPrice}-${q.maxPrice}`}
-              label="Giá"
-              min={q.minPrice}
-              max={q.maxPrice}
-              minHint="Từ (đ)"
-              maxHint="Đến (đ)"
-              money
-              onApply={(minPrice, maxPrice) => update({ minPrice, maxPrice })}
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((o) => !o)}
+          aria-expanded={filtersOpen}
+          aria-controls="product-filters"
+          className="flex w-full items-center justify-between rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-semibold lg:hidden"
+        >
+          <span>Bộ lọc{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span>
+          <span aria-hidden>{filtersOpen ? "▲" : "▼"}</span>
+        </button>
+        <div id="product-filters" className={`space-y-5 lg:block ${filtersOpen ? "" : "hidden"}`}>
+          <FilterGroup title="Danh mục">
+            <CategoryTree
+              categories={categories.data ?? []}
+              selected={q.categoryId}
+              onSelect={(categoryId) => update({ categoryId })}
             />
-          </div>
-          {facets?.price && (
-            <p className="mt-2 text-xs text-muted">
-              Hiện có từ {formatPrice(facets.price.min)} đến {formatPrice(facets.price.max)}
-            </p>
+          </FilterGroup>
+          <FilterGroup title="Thương hiệu">
+            <div className="flex flex-wrap gap-1.5">
+              {brandOptions.map((b) => (
+                <Chip
+                  key={b.id}
+                  active={q.brandId === String(b.id)}
+                  onClick={() => update({ brandId: q.brandId === String(b.id) ? "" : b.id })}
+                >
+                  {b.name}
+                  {b.count !== undefined && <span className="opacity-70"> ({b.count})</span>}
+                </Chip>
+              ))}
+            </div>
+          </FilterGroup>
+          <FilterGroup title="Khoảng giá">
+            <div className="flex flex-col gap-1">
+              {PRICE_RANGES.map((r) => {
+                const active = q.minPrice === r.min && q.maxPrice === r.max;
+                return (
+                  <label key={r.label} className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm hover:text-primary">
+                    <input
+                      type="radio"
+                      name="price"
+                      className="accent-primary"
+                      checked={active}
+                      onChange={() => update({ minPrice: r.min, maxPrice: r.max })}
+                    />
+                    {r.label}
+                  </label>
+                );
+              })}
+            </div>
+            <div className="mt-2">
+              <RangeForm
+                key={`${q.minPrice}-${q.maxPrice}`}
+                label="Giá"
+                min={q.minPrice}
+                max={q.maxPrice}
+                minHint="Từ (đ)"
+                maxHint="Đến (đ)"
+                money
+                onApply={(minPrice, maxPrice) => update({ minPrice, maxPrice })}
+              />
+            </div>
+            {facets?.price && (
+              <p className="mt-2 text-xs text-muted">
+                Hiện có từ {formatPrice(facets.price.min)} đến {formatPrice(facets.price.max)}
+              </p>
+            )}
+          </FilterGroup>
+          {facets?.specs.map((s) => (
+            <SpecFilter key={s.specTemplateId} spec={s} selected={specs[urlKey(s.specKey)] ?? []} onChange={(v) => setSpec(s.specKey, v)} />
+          ))}
+          {hasFilters && (
+            <button
+              onClick={() => router.push(pathname)}
+              className="w-full rounded-lg border border-border bg-surface py-2 text-sm font-semibold hover:bg-surface-muted"
+            >
+              Xoá bộ lọc
+            </button>
           )}
-        </FilterGroup>
-        {facets?.specs.map((s) => (
-          <SpecFilter key={s.specTemplateId} spec={s} selected={specs[urlKey(s.specKey)] ?? []} onChange={(v) => setSpec(s.specKey, v)} />
-        ))}
-        {hasFilters && (
-          <button
-            onClick={() => router.push(pathname)}
-            className="w-full rounded-lg border border-border bg-surface py-2 text-sm font-semibold hover:bg-surface-muted"
-          >
-            Xoá bộ lọc
-          </button>
-        )}
+        </div>
       </aside>
 
       <section className="min-w-0 flex-1">

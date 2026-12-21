@@ -12,6 +12,11 @@ const nextConfig: NextConfig = {
     agentFeedback: true,
   },
   cacheComponents: true,
+  images: {
+    // Cloudinary resizes product photos on its CDN; see lib/image-loader.ts.
+    loader: "custom",
+    loaderFile: "./lib/image-loader.ts",
+  },
   partialPrefetching: true,
   async rewrites() {
     return [

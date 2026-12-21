@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import { discountPercent, formatPrice, productApi } from "@/lib/catalog";
 import type { Product } from "@/lib/catalog";
@@ -15,18 +15,22 @@ import { CompareButton } from "@/components/compare-button";
 import { ProductFlashBox } from "@/components/flash-sale";
 import { Alert, RemoteImage, Spinner } from "@/components/ui";
 
-export function ProductDetail() {
+/**
+ * `initial` is the product the server rendered (null = 404, undefined = the
+ * server could not reach the backend). The browser still refetches it, so
+ * price, stock and flash-sale state are always current.
+ */
+export function ProductDetail({ initial }: { initial?: Product | null }) {
   const { slug } = useParams<{ slug: string }>();
-  const { data: p, error, loading, reload } = useAsync(`slug:${slug}`, () =>
-    productApi.bySlug(decodeURIComponent(slug)).catch((err) => {
-      if (err instanceof ApiError && err.status === 404) return null;
-      throw err;
-    }),
+  const { data: p, error, loading, reload } = useAsync(
+    `slug:${slug}`,
+    () =>
+      productApi.bySlug(decodeURIComponent(slug)).catch((err) => {
+        if (err instanceof ApiError && err.status === 404) return null;
+        throw err;
+      }),
+    initial,
   );
-
-  useEffect(() => {
-    if (p) document.title = `${p.productName} | PC Shop`;
-  }, [p]);
 
   // Keep showing the product during a background reload (flash sale start/end).
   if (loading && p === undefined) {
@@ -36,7 +40,7 @@ export function ProductDetail() {
       </div>
     );
   }
-  if (error) return <Alert>{error}</Alert>;
+  if (error && !p) return <Alert>{error}</Alert>;
   if (!p) {
     return (
       <div className="py-24 text-center">
@@ -78,7 +82,13 @@ function ProductView({ product: p, onRefresh }: { product: Product; onRefresh: (
       <div className="grid gap-8 rounded-2xl border border-border bg-surface p-5 md:grid-cols-2 md:p-8">
         <div>
           <div className="overflow-hidden rounded-xl border border-border bg-white p-6">
-            <RemoteImage src={gallery[active]} alt={p.productName} className="aspect-square w-full" />
+            <RemoteImage
+              src={gallery[active]}
+              alt={p.productName}
+              sizes="(min-width: 1280px) 560px, (min-width: 768px) 45vw, 90vw"
+              priority
+              className="aspect-square w-full"
+            />
           </div>
           {gallery.length > 1 && (
             <div className="mt-3 grid grid-cols-5 gap-2">
