@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { refreshAdminCounts } from "@/lib/admin-ops";
 import { formatDateTime, GATEWAY_NAME, isOnlineMethod, NEXT_STATUSES, ORDER_STATUS, orderApi } from "@/lib/shop";
 import type { OrderStatus } from "@/lib/shop";
 import { useAsync } from "@/lib/use-async";
@@ -16,6 +17,7 @@ import {
 } from "@/components/order-ui";
 import { Alert, Button, Spinner } from "@/components/ui";
 import { useNotice } from "../../table";
+import { ShipmentPanel } from "./shipment-panel";
 
 const ACTION: Record<OrderStatus, { label: string; hint: string }> = {
   NEW: { label: "", hint: "" },
@@ -39,17 +41,24 @@ export function AdminOrderDetail() {
     const onlinePaid = gateway !== null && order!.paymentStatus === "PAID";
     if (status === "CANCELLED") {
       const msg = onlinePaid
-        ? `Đơn này đã thanh toán qua ${gateway}. Huỷ đơn thì bạn cần hoàn tiền cho khách. Tiếp tục huỷ?`
+        ? `Đơn này đã thanh toán qua ${gateway}. Huỷ đơn thì khoản này sẽ vào mục Hoàn tiền để bạn trả lại khách. Tiếp tục huỷ?`
         : "Huỷ đơn hàng này?";
       if (!confirm(msg)) return;
     }
     if (status === "CONFIRMED" && onlineUnpaid && !confirm(`Khách chưa thanh toán ${gateway} cho đơn này. Vẫn xác nhận đơn?`)) return;
+    if (
+      status === "SHIPPING" &&
+      !order!.shipment &&
+      !confirm("Đơn chưa có mã vận đơn nên email gửi khách sẽ không có mã tra cứu. Vẫn chuyển sang Đang giao?")
+    )
+      return;
     if (note.length > 255) return notice.show("error", "Ghi chú tối đa 255 ký tự");
     setBusy(status);
     try {
       await orderApi.setStatus(order!.id, status, note.trim() || undefined);
       setNote("");
       notice.show("success", `Đã chuyển đơn sang “${ORDER_STATUS[status].label}”.`);
+      refreshAdminCounts();
       reload();
     } catch (err) {
       notice.show("error", (err as Error).message);
@@ -84,6 +93,14 @@ export function AdminOrderDetail() {
               </Link>
             </>
           )}
+          {order.status === "COMPLETED" && (
+            <>
+              {" · "}
+              <Link href={`/admin/returns?orderId=${order.id}`} className="font-semibold text-primary hover:underline">
+                Yêu cầu đổi trả →
+              </Link>
+            </>
+          )}
         </p>
       </div>
       {notice.node}
@@ -91,6 +108,25 @@ export function AdminOrderDetail() {
       <div className="mb-6 rounded-xl border border-border bg-surface p-5">
         <OrderProgress order={order} />
       </div>
+
+      {order.paymentStatus === "REFUND_PENDING" && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm">
+          <p>
+            <b>Chưa hoàn tiền cho khách.</b> Hoàn tiền trên cổng thanh toán rồi ghi nhận ở mục Hoàn tiền.
+          </p>
+          <Link href="/admin/refunds" className="font-semibold text-primary hover:underline">
+            Mở mục Hoàn tiền →
+          </Link>
+        </div>
+      )}
+
+      <ShipmentPanel
+        order={order}
+        onSaved={(message) => {
+          notice.show("success", message);
+          reload();
+        }}
+      />
 
       {next.length > 0 && (
         <section className="mb-6 rounded-xl border border-primary/30 bg-primary/5 p-5">

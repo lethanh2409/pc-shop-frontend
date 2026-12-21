@@ -87,9 +87,23 @@ export function OrderDetail() {
             Huỷ đơn hàng
           </Button>
         )}
+        {order.status === "COMPLETED" && (
+          <Link
+            href={`/orders/${order.id}/return`}
+            className="inline-flex h-11 items-center rounded-lg border border-border bg-surface px-5 font-semibold transition hover:bg-surface-muted"
+          >
+            Đổi trả / Bảo hành
+          </Link>
+        )}
       </div>
 
       {canPayOnline(order) && <PayPanel order={order} />}
+      {order.paymentStatus === "REFUND_PENDING" && (
+        <div className="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
+          <p className="font-bold">Đang chờ hoàn tiền</p>
+          <p className="text-sm text-muted">Shop sẽ hoàn tiền về phương thức bạn đã dùng để thanh toán.</p>
+        </div>
+      )}
 
       <div className="mb-6 rounded-2xl border border-border bg-surface p-5">
         <OrderProgress order={order} />

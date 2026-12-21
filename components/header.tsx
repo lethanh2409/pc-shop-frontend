@@ -200,12 +200,28 @@ function UserArea() {
             Đơn hàng của tôi
           </Link>
           <Link
+            href="/returns"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="block px-4 py-2.5 text-sm hover:bg-surface-muted"
+          >
+            Đổi trả & bảo hành
+          </Link>
+          <Link
             href="/wishlist"
             role="menuitem"
             onClick={() => setOpen(false)}
             className="block px-4 py-2.5 text-sm hover:bg-surface-muted"
           >
             Sản phẩm yêu thích
+          </Link>
+          <Link
+            href="/stock-alerts"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="block px-4 py-2.5 text-sm hover:bg-surface-muted"
+          >
+            Chờ hàng về
           </Link>
           <Link
             href="/account/addresses"

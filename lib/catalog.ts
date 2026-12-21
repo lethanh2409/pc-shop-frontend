@@ -137,10 +137,12 @@ function normalizePage<T>(page: any, fn: (x: any) => T): Page<T> {
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-export function qs(params: Record<string, string | number | null | undefined>): string {
+/** Array values repeat the parameter (spec=a&spec=b). */
+export function qs(params: Record<string, string | number | string[] | null | undefined>): string {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
-    if (v !== null && v !== undefined && v !== "") sp.set(k, String(v));
+    if (Array.isArray(v)) v.forEach((x) => sp.append(k, x));
+    else if (v !== null && v !== undefined && v !== "") sp.set(k, String(v));
   }
   const s = sp.toString();
   return s ? `?${s}` : "";
@@ -196,13 +198,56 @@ export interface ProductQuery {
   brandId?: string | number;
   minPrice?: string | number;
   maxPrice?: string | number;
+  /** "key:value" filters; need categoryId. See spec-filter helpers below. */
+  spec?: string[];
   status?: string;
   page?: number;
   size?: number;
   sort?: string;
 }
 
+export interface Facets {
+  brands: { id: number; name: string; count: number }[];
+  /** Range of what customers pay; null when nothing matches. */
+  price: { min: number; max: number } | null;
+  specs: FacetSpec[];
+}
+
+export interface FacetSpec {
+  specTemplateId: number;
+  specKey: string;
+  unit?: string | null;
+  dataType: SpecDataType;
+  values: { value: string; count: number }[];
+}
+
+export interface CompareRow {
+  specTemplateId: number;
+  specKey: string;
+  unit?: string | null;
+  /** One value per product, in product order; null when the product lacks it. */
+  values: (string | null)[];
+  different: boolean;
+}
+
+export const COMPARE_MIN = 2;
+export const COMPARE_MAX = 4;
+
 export const productApi = {
+  /** Public: sidebar filters of a category. Each facet is counted without its own filter. */
+  facets: async (q: Pick<ProductQuery, "keyword" | "categoryId" | "brandId" | "minPrice" | "maxPrice" | "spec">): Promise<Facets> => {
+    const f = await api<Partial<Facets>>(`/products/facets${qs({ ...q })}`);
+    return {
+      brands: f.brands ?? [],
+      price: f.price ? { min: Number(f.price.min), max: Number(f.price.max) } : null,
+      specs: (f.specs ?? []).map((s) => ({ ...s, values: (s.values ?? []).map((v) => ({ value: String(v.value), count: Number(v.count) })) })),
+    };
+  },
+  /** Public: 2–4 products of the same root category; columns follow the id order. */
+  compare: async (ids: number[]): Promise<{ products: Product[]; specs: CompareRow[] }> => {
+    const c = await api<{ products?: unknown[]; specs?: CompareRow[] }>(`/products/compare?ids=${ids.join(",")}`);
+    return { products: (c.products ?? []).map(normalizeProduct), specs: c.specs ?? [] };
+  },
   search: async (q: ProductQuery) =>
     normalizePage(await api<Page<unknown>>(`/products${qs({ ...q })}`), normalizeProduct),
   bySlug: async (slug: string) => normalizeProduct(await api<unknown>(`/products/${encodeURIComponent(slug)}`)),
@@ -217,6 +262,34 @@ export const productApi = {
   setActive: (id: number, active: boolean) =>
     api<void>(`/products/${id}/${active ? "activate" : "deactivate"}`, { method: "PATCH", auth: true }),
 };
+
+// ---- spec filters (spec=key:v1,v2 · NUMBER ranges: 8..16, 12.., ..8) -------
+
+export type SpecFilters = Record<string, string[]>;
+
+export function parseSpecFilters(params: string[]): SpecFilters {
+  const out: SpecFilters = {};
+  for (const p of params) {
+    const i = p.indexOf(":");
+    if (i <= 0) continue;
+    const key = p.slice(0, i);
+    const values = p.slice(i + 1).split(",").map((v) => v.trim()).filter(Boolean);
+    if (values.length) out[key] = [...new Set([...(out[key] ?? []), ...values])];
+  }
+  return out;
+}
+
+export const formatSpecFilters = (f: SpecFilters): string[] =>
+  Object.entries(f)
+    .filter(([, v]) => v.length)
+    .map(([k, v]) => `${k}:${v.join(",")}`);
+
+/** "8..16" → "8 – 16", "12.." → "từ 12", "..8" → "đến 8". */
+export function specValueLabel(v: string): string {
+  if (!v.includes("..")) return v;
+  const [a, b] = v.split("..");
+  return a && b ? `${a} – ${b}` : a ? `từ ${a}` : `đến ${b}`;
+}
 
 // ---- formatting ------------------------------------------------------------
 

@@ -6,6 +6,8 @@ import { CartProvider } from "@/lib/cart-context";
 import { WishlistProvider } from "@/lib/wishlist-context";
 import { Header } from "@/components/header";
 import { EmailVerifyBanner } from "@/components/email-verify-banner";
+import { ChatWidget } from "@/components/chat-widget";
+import { CompareTray } from "@/components/compare";
 import { Footer } from "@/components/footer";
 import "./globals.css";
 
@@ -36,6 +38,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </Suspense>
               <main className="flex-1">{children}</main>
               <Footer />
+              <Suspense fallback={null}>
+                <CompareTray />
+                <ChatWidget />
+              </Suspense>
             </WishlistProvider>
           </CartProvider>
         </AuthProvider>

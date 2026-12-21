@@ -33,6 +33,13 @@ export function TxReference({ tx }: { tx: StockTransaction }) {
       </Link>
     );
   }
+  if (tx.referenceType?.startsWith("RETURN") && tx.referenceId) {
+    return (
+      <Link href={`/admin/returns/${tx.referenceId}`} className="font-semibold text-primary hover:underline">
+        Đổi trả #{tx.referenceId}
+      </Link>
+    );
+  }
   return tx.referenceType ? <span>{`${tx.referenceType} ${tx.referenceId ?? ""}`}</span> : null;
 }
 

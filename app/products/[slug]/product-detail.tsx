@@ -10,6 +10,7 @@ import { useAsync } from "@/lib/use-async";
 import { BoughtTogether, RelatedProducts } from "@/components/recommendations";
 import { AddToCart } from "./add-to-cart";
 import { ProductReviews } from "@/components/reviews";
+import { CompareButton } from "@/components/compare";
 import { WishlistButton } from "@/components/wishlist-button";
 import { ProductFlashBox } from "@/components/flash-sale";
 import { Alert, RemoteImage, Spinner } from "@/components/ui";
@@ -156,7 +157,8 @@ function ProductView({ product: p, onRefresh }: { product: Product; onRefresh: (
             </ul>
           )}
 
-          <AddToCart product={p} />
+          <AddToCart product={p} onRefresh={onRefresh} />
+          <CompareButton product={p} variant="full" />
 
           <ul className="mt-6 grid gap-2 border-t border-border pt-5 text-sm text-muted sm:grid-cols-2">
             {["Bảo hành chính hãng", "Giao hàng toàn quốc", "Đổi trả trong 7 ngày", "Hỗ trợ lắp đặt miễn phí"].map((t) => (

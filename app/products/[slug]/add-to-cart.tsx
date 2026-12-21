@@ -8,9 +8,10 @@ import { useCart } from "@/lib/cart-context";
 import type { Product } from "@/lib/catalog";
 import { MAX_LINE_QTY } from "@/lib/shop";
 import { QuantityStepper } from "@/components/quantity-stepper";
+import { StockAlertButton } from "@/components/stock-alert-button";
 import { Alert, Button } from "@/components/ui";
 
-export function AddToCart({ product: p }: { product: Product }) {
+export function AddToCart({ product: p, onRefresh }: { product: Product; onRefresh: () => void }) {
   const { status } = useAuth();
   const { add, cart } = useCart();
   const router = useRouter();
@@ -47,7 +48,8 @@ export function AddToCart({ product: p }: { product: Product }) {
     return (
       <div className="mt-6 rounded-xl border border-border bg-surface-muted/60 p-4 text-sm">
         <p className="font-semibold">Sản phẩm tạm hết hàng</p>
-        <p className="mt-0.5 text-muted">Gọi 1900 0000 để được báo khi có hàng trở lại.</p>
+        <p className="mb-3 mt-0.5 text-muted">Đăng ký để nhận email ngay khi có hàng trở lại.</p>
+        <StockAlertButton productId={p.id} onBackInStock={onRefresh} />
       </div>
     );
   }

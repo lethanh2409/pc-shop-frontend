@@ -21,6 +21,8 @@ export interface DashboardSummary {
   ordersByStatus: Record<OrderStatus, number>;
   pendingOrders: number;
   lowStockProducts: number;
+  /** Money given back in the period (return requests). Null on servers without it. */
+  refunds: number | null;
 }
 
 export type GroupBy = "DAY" | "MONTH";
@@ -86,6 +88,7 @@ function normalizeSummary(s: any): DashboardSummary {
     ordersByStatus: Object.fromEntries(STATUSES.map((k) => [k, n(byStatus[k])])) as Record<OrderStatus, number>,
     pendingOrders: n(s?.pendingOrders?.current ?? s?.pendingOrders),
     lowStockProducts: n(s?.lowStockProducts?.current ?? s?.lowStockProducts),
+    refunds: nn(s?.refunds?.current ?? (typeof s?.refunds === "object" ? null : s?.refunds)),
   };
 }
 

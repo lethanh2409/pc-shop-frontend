@@ -1,8 +1,11 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { formatPrice } from "@/lib/catalog";
 import { formatDateTime, ORDER_FLOW, ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS } from "@/lib/shop";
-import type { Order, OrderItem, OrderStatus } from "@/lib/shop";
+import type { Order, OrderItem, OrderStatus, Shipment } from "@/lib/shop";
 import { RemoteImage } from "./ui";
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
@@ -149,7 +152,45 @@ export function ShippingInfo({ order }: { order: Order }) {
           </dd>
         </div>
       )}
+      {order.shipment && (
+        <div className="border-t border-border pt-3">
+          <ShipmentInfo shipment={order.shipment} />
+        </div>
+      )}
     </dl>
+  );
+}
+
+/** Carrier, code and tracking link. The code always shows: some carriers make the customer type it. */
+export function ShipmentInfo({ shipment: s }: { shipment: Shipment }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="text-sm">
+      <p className="text-muted">Vận đơn · {s.carrierName}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="break-all font-mono font-semibold">{s.trackingCode}</span>
+        <button
+          type="button"
+          onClick={() =>
+            navigator.clipboard?.writeText(s.trackingCode).then(
+              () => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              },
+              () => {},
+            )
+          }
+          className="text-xs font-semibold text-muted hover:text-foreground"
+        >
+          {copied ? "Đã chép" : "Chép mã"}
+        </button>
+        {s.trackingUrl && /^https?:\/\//i.test(s.trackingUrl) && (
+          <a href={s.trackingUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-primary hover:underline">
+            Tra cứu đơn ↗
+          </a>
+        )}
+      </div>
+    </div>
   );
 }
 
