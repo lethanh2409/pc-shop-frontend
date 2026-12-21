@@ -1,25 +1,29 @@
-import { api } from "./api";
-import { normalizeProduct } from "./catalog";
-import type { Product } from "./catalog";
+import { api, tokenStore } from "./api";
 
-export const CHAT_MAX_LENGTH = 1000;
+export interface ChatProduct {
+  id: number;
+  productName: string;
+  slug: string;
+  thumbnail: string | null;
+  finalPrice: number;
+}
 
 export interface ChatReply {
   conversationId: string;
   reply: string;
-  /** Products named in the reply (up to 8). */
-  products: Product[];
+  products: ChatProduct[];
 }
 
 /**
- * Public; with a token the bot can also read the caller's own orders. An unknown
- * or expired conversationId is fine: the server opens a new one and returns its id.
+ * POST /chat/messages. Sends the token when the user is logged in (the bot can then look up
+ * their orders); guests chat without one.
  */
-export async function askChat(message: string, conversationId: string | null, auth: boolean): Promise<ChatReply> {
-  const r = await api<{ conversationId: string; reply: string; products?: unknown[] }>("/chat/messages", {
-    method: "POST",
-    body: { message, ...(conversationId ? { conversationId } : {}) },
-    auth,
-  });
-  return { conversationId: r.conversationId, reply: r.reply ?? "", products: (r.products ?? []).map(normalizeProduct) };
-}
+export const chatApi = {
+  send: (message: string, conversationId: string | null, signal?: AbortSignal) =>
+    api<ChatReply>("/chat/messages", {
+      method: "POST",
+      body: { message, conversationId },
+      auth: Boolean(tokenStore.access),
+      signal,
+    }),
+};

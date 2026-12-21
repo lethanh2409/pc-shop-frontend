@@ -221,18 +221,6 @@ export interface FacetSpec {
   values: { value: string; count: number }[];
 }
 
-export interface CompareRow {
-  specTemplateId: number;
-  specKey: string;
-  unit?: string | null;
-  /** One value per product, in product order; null when the product lacks it. */
-  values: (string | null)[];
-  different: boolean;
-}
-
-export const COMPARE_MIN = 2;
-export const COMPARE_MAX = 4;
-
 export const productApi = {
   /** Public: sidebar filters of a category. Each facet is counted without its own filter. */
   facets: async (q: Pick<ProductQuery, "keyword" | "categoryId" | "brandId" | "minPrice" | "maxPrice" | "spec">): Promise<Facets> => {
@@ -242,11 +230,6 @@ export const productApi = {
       price: f.price ? { min: Number(f.price.min), max: Number(f.price.max) } : null,
       specs: (f.specs ?? []).map((s) => ({ ...s, values: (s.values ?? []).map((v) => ({ value: String(v.value), count: Number(v.count) })) })),
     };
-  },
-  /** Public: 2–4 products of the same root category; columns follow the id order. */
-  compare: async (ids: number[]): Promise<{ products: Product[]; specs: CompareRow[] }> => {
-    const c = await api<{ products?: unknown[]; specs?: CompareRow[] }>(`/products/compare?ids=${ids.join(",")}`);
-    return { products: (c.products ?? []).map(normalizeProduct), specs: c.specs ?? [] };
   },
   search: async (q: ProductQuery) =>
     normalizePage(await api<Page<unknown>>(`/products${qs({ ...q })}`), normalizeProduct),

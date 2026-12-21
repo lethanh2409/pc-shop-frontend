@@ -10,8 +10,8 @@ import { useAsync } from "@/lib/use-async";
 import { BoughtTogether, RelatedProducts } from "@/components/recommendations";
 import { AddToCart } from "./add-to-cart";
 import { ProductReviews } from "@/components/reviews";
-import { CompareButton } from "@/components/compare";
 import { WishlistButton } from "@/components/wishlist-button";
+import { CompareButton } from "@/components/compare-button";
 import { ProductFlashBox } from "@/components/flash-sale";
 import { Alert, RemoteImage, Spinner } from "@/components/ui";
 
@@ -109,7 +109,10 @@ function ProductView({ product: p, onRefresh }: { product: Product; onRefresh: (
           )}
           <div className="mt-1 flex items-start justify-between gap-3">
             <h1 className="text-2xl font-bold leading-tight sm:text-3xl">{p.productName}</h1>
-            <WishlistButton productId={p.id} variant="full" />
+            <div className="flex shrink-0 gap-2">
+              <CompareButton product={p} variant="full" />
+              <WishlistButton productId={p.id} variant="full" />
+            </div>
           </div>
           <p className="mt-2 text-sm text-muted">
             Mã SP: <span className="font-medium text-foreground">{p.sku}</span>
@@ -158,7 +161,6 @@ function ProductView({ product: p, onRefresh }: { product: Product; onRefresh: (
           )}
 
           <AddToCart product={p} onRefresh={onRefresh} />
-          <CompareButton product={p} variant="full" />
 
           <ul className="mt-6 grid gap-2 border-t border-border pt-5 text-sm text-muted sm:grid-cols-2">
             {["Bảo hành chính hãng", "Giao hàng toàn quốc", "Đổi trả trong 7 ngày", "Hỗ trợ lắp đặt miễn phí"].map((t) => (

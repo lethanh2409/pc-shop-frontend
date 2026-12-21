@@ -1,0 +1,82 @@
+# E2E: Playwright drives a real browser through the whole app: frontend (this repo) + backend
+# (lethanh2409/PC-shop) + MySQL with the dev seed + a fake LLM for the chatbot, all in Docker.
+#
+# Setup (once, in this repo's Settings -> Secrets and variables -> Actions):
+#   secret   BACKEND_REPO_TOKEN  fine-grained token with "Contents: read" on lethanh2409/PC-shop
+#                                (the backend repo is private, the default GITHUB_TOKEN cannot read it)
+#   variable E2E_BACKEND_REF     optional: backend branch to test against (default: main)
+name: E2E
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      backend_ref:
+        description: Backend branch, tag or commit to test against
+        required: false
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BACKEND_REF: ${{ inputs.backend_ref || vars.E2E_BACKEND_REF || 'main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the backend token
+        env:
+          TOKEN: ${{ secrets.BACKEND_REPO_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Secret BACKEND_REPO_TOKEN is missing: the E2E job needs read access to lethanh2409/PC-shop (see the top of e2e.yml)."
+            exit 1
+          fi
+
+      - name: Check out the backend (${{ env.BACKEND_REF }})
+        uses: actions/checkout@v4
+        with:
+          repository: lethanh2409/PC-shop
+          ref: ${{ env.BACKEND_REF }}
+          token: ${{ secrets.BACKEND_REPO_TOKEN }}
+          path: backend
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      # Builds both images, starts them in dependency order and waits for every healthcheck
+      - name: Start the stack (MySQL, backend, mock LLM, frontend)
+        run: docker compose -f e2e/docker-compose.yml up -d --build --wait --wait-timeout 420
+
+      - name: Run Playwright
+        run: npx playwright test
+
+      - name: Service logs
+        if: failure()
+        run: docker compose -f e2e/docker-compose.yml logs --no-color --tail=300 backend frontend mock-llm
+
+      - name: Upload the Playwright report (traces, screenshots, videos)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f e2e/docker-compose.yml down -v

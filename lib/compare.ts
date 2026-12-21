@@ -1,90 +1,94 @@
-"use client";
-
-import { useSyncExternalStore } from "react";
-import { categoryApi, COMPARE_MAX } from "./catalog";
+import { api } from "./api";
+import { normalizeProduct } from "./catalog";
 import type { Product } from "./catalog";
 
+// ---- selection (pure functions: easy to unit test, no React, no storage) ----
+
+/** Same limits as the backend (ProductServiceImpl.MIN_COMPARE / MAX_COMPARE). */
+export const MIN_COMPARE = 2;
+export const MAX_COMPARE = 4;
+
+/** What the compare bar needs to draw a product without asking the API again. */
 export interface CompareItem {
   id: number;
+  slug: string;
   productName: string;
   thumbnail?: string | null;
-  categoryId?: number;
+  categoryName?: string;
 }
 
-const KEY = "pcshop.compare";
-const NONE: CompareItem[] = [];
-const listeners = new Set<() => void>();
-let cache: CompareItem[] | null = null;
+export type AddResult =
+  | { ok: true; items: CompareItem[] }
+  | { ok: false; reason: "full" | "duplicate"; items: CompareItem[] };
 
-function read(): CompareItem[] {
-  if (cache) return cache;
+export function addItem(items: CompareItem[], item: CompareItem): AddResult {
+  if (items.some((x) => x.id === item.id)) return { ok: false, reason: "duplicate", items };
+  if (items.length >= MAX_COMPARE) return { ok: false, reason: "full", items };
+  return { ok: true, items: [...items, item] };
+}
+
+export function removeItem(items: CompareItem[], id: number): CompareItem[] {
+  return items.filter((x) => x.id !== id);
+}
+
+export function toCompareItem(p: Pick<Product, "id" | "slug" | "productName" | "thumbnail" | "categoryName">): CompareItem {
+  return { id: p.id, slug: p.slug, productName: p.productName, thumbnail: p.thumbnail, categoryName: p.categoryName };
+}
+
+/** "?ids=3,1" → [3, 1]; drops junk and duplicates, keeps the order. */
+export function parseIds(raw: string | null): number[] {
+  if (!raw) return [];
+  const ids = raw
+    .split(",")
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isInteger(n) && n > 0);
+  return [...new Set(ids)].slice(0, MAX_COMPARE);
+}
+
+/** Restores the saved list; anything malformed (old format, edited by hand) gives an empty list. */
+export function parseStored(raw: string | null): CompareItem[] {
+  if (!raw) return [];
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    cache = Array.isArray(v) ? v.filter((i) => typeof i?.id === "number").slice(0, COMPARE_MAX) : NONE;
+    const data: unknown = JSON.parse(raw);
+    if (!Array.isArray(data)) return [];
+    return data
+      .filter((x): x is CompareItem => typeof x?.id === "number" && typeof x?.slug === "string")
+      .slice(0, MAX_COMPARE);
   } catch {
-    cache = NONE;
-  }
-  return cache;
-}
-
-function write(items: CompareItem[]) {
-  cache = items;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(items));
-  } catch {}
-  listeners.forEach((l) => l());
-}
-
-function subscribe(cb: () => void) {
-  const onStorage = (e: StorageEvent) => {
-    if (e.key !== null && e.key !== KEY) return;
-    cache = null;
-    cb();
-  };
-  listeners.add(cb);
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(cb);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
-/** The API only compares products under the same root category. */
-async function sameKind(a?: number, b?: number): Promise<boolean> {
-  if (!a || !b || a === b) return true;
-  try {
-    const parents = new Map((await categoryApi.listActive()).map((c) => [c.id, c.parentId ?? null]));
-    const root = (id: number) => {
-      let cur = id;
-      for (let i = 0; i < 10; i++) {
-        const p = parents.get(cur);
-        if (!p) break;
-        cur = p;
-      }
-      return cur;
-    };
-    return root(a) === root(b);
-  } catch {
-    return true; // can't tell: the compare page shows the server's answer
+    return [];
   }
 }
 
-export const compareStore = {
-  /** Adds or removes; throws with a message for the user when it can't be added. */
-  async toggle(p: Product) {
-    if (read().some((i) => i.id === p.id)) return compareStore.remove(p.id);
-    if (read().length >= COMPARE_MAX) throw new Error(`Chỉ so sánh tối đa ${COMPARE_MAX} sản phẩm.`);
-    if (!(await sameKind(read()[0]?.categoryId, p.categoryId))) throw new Error("Chỉ so sánh được sản phẩm cùng loại.");
-    const items = read();
-    if (items.length >= COMPARE_MAX || items.some((i) => i.id === p.id)) return;
-    write([...items, { id: p.id, productName: p.productName, thumbnail: p.thumbnail, categoryId: p.categoryId }]);
-  },
-  remove(id: number) {
-    write(read().filter((i) => i.id !== id));
-  },
-  clear() {
-    write(NONE);
+// ---- API ---------------------------------------------------------------------
+
+export interface SpecRow {
+  specTemplateId: number;
+  specKey: string;
+  unit?: string | null;
+  /** One value per product, same order as `products`; null = this product has no such spec. */
+  values: (string | null)[];
+  /** The products do not all share the same value. */
+  different: boolean;
+}
+
+export interface Comparison {
+  products: Product[];
+  specs: SpecRow[];
+}
+
+export const compareApi = {
+  get: async (ids: number[]): Promise<Comparison> => {
+    const res = await api<{ products: unknown[]; specs: SpecRow[] }>(`/products/compare?ids=${ids.join(",")}`);
+    return { products: res.products.map(normalizeProduct), specs: res.specs };
   },
 };
 
-export const useCompare = () => useSyncExternalStore(subscribe, read, () => NONE);
+/** The rows to show: every row, or only those where the products differ. */
+export function visibleRows(specs: SpecRow[], onlyDifferences: boolean): SpecRow[] {
+  return onlyDifferences ? specs.filter((r) => r.different) : specs;
+}
+
+export function formatSpecValue(value: string | null, unit?: string | null): string {
+  if (value === null || value === "") return "—";
+  return unit ? `${value} ${unit}` : value;
+}
