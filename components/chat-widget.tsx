@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 import { chatApi, type ChatProduct } from "@/lib/chat";
 import { formatPrice } from "@/lib/catalog";
 import { RemoteImage } from "./ui";
@@ -14,6 +15,11 @@ interface Message {
   error?: boolean;
 }
 
+interface ChatState {
+  conversationId: string | null;
+  messages: Message[];
+}
+
 const STORAGE_KEY = "pcshop.chat";
 const GREETING: Message = {
   role: "assistant",
@@ -21,11 +27,15 @@ const GREETING: Message = {
 };
 const SUGGESTIONS = ["Build PC gaming 25 triệu", "Card RTX nào dưới 10 triệu?", "Chính sách đổi trả thế nào?"];
 
-/** Saved per browser tab, so a page change or reload keeps the chat (the server keeps 30 minutes of context). */
-function loadState(): { conversationId: string | null; messages: Message[] } {
+/**
+ * Saved per browser tab, so a page change or reload keeps the chat (the server keeps 30 minutes of context).
+ * It belongs to the account that wrote it: the answers can quote that customer's orders, so the next
+ * person to sign in on this tab must not see it. A guest's chat has no such data and follows them in.
+ */
+function loadState(owner: string): ChatState {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null");
+    if (saved?.owner === owner || saved?.owner === "") return { conversationId: saved.conversationId, messages: saved.messages };
   } catch {}
   return { conversationId: null, messages: [GREETING] };
 }
@@ -48,22 +58,48 @@ function RichText({ text }: { text: string }) {
 }
 
 export function ChatWidget() {
+  const { status, user } = useAuth();
   const [open, setOpen] = useState(false);
-  // Lazy initializer: on the server there is no sessionStorage, so it starts with the greeting.
-  // Hydration stays consistent because the panel (the only part showing messages) starts closed.
-  const [state, setState] = useState<{ conversationId: string | null; messages: Message[] }>(() =>
-    typeof window === "undefined" ? { conversationId: null, messages: [GREETING] } : loadState(),
+  const owner = user?.username ?? "";
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label={open ? "Đóng trợ lý ảo" : "Mở trợ lý ảo"}
+        className="fixed bottom-5 right-5 z-50 grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:scale-105"
+      >
+        {open ? (
+          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+            <path d="M8.5 12h.01M12 12h.01M15.5 12h.01" strokeLinecap="round" strokeWidth="2.5" />
+          </svg>
+        )}
+      </button>
+      {/* Mounted while closed, so an answer on its way still arrives. The key gives each account its own chat. */}
+      {status !== "loading" && <ChatPanel key={owner} owner={owner} open={open} onClose={() => setOpen(false)} />}
+    </>
   );
+}
+
+/** Only rendered in the browser, once the session is known. */
+function ChatPanel({ owner, open, onClose }: { owner: string; open: boolean; onClose: () => void }) {
+  const [state, setState] = useState<ChatState>(() => loadState(owner));
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ owner, ...state }));
     } catch {}
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [state, open]);
+  }, [owner, state, open]);
 
   async function send(text: string) {
     const message = text.trim();
@@ -96,24 +132,6 @@ export function ChatWidget() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-label={open ? "Đóng trợ lý ảo" : "Mở trợ lý ảo"}
-        className="fixed bottom-5 right-5 z-50 grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:scale-105"
-      >
-        {open ? (
-          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        ) : (
-          <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
-            <path d="M8.5 12h.01M12 12h.01M15.5 12h.01" strokeLinecap="round" strokeWidth="2.5" />
-          </svg>
-        )}
-      </button>
-
       {open && (
         <section
           aria-label="Trợ lý ảo PC Shop"
@@ -147,10 +165,10 @@ export function ChatWidget() {
                       <Link
                         key={p.id}
                         href={`/products/${p.slug}`}
-                        onClick={() => setOpen(false)}
-                        className="w-32 shrink-0 rounded-lg border border-border bg-white p-2 hover:border-primary/50"
+                        onClick={onClose}
+                        className="w-32 shrink-0 rounded-lg border border-border bg-surface p-2 hover:border-primary/50"
                       >
-                        <RemoteImage src={p.thumbnail} alt={p.productName} className="aspect-square w-full" />
+                        <RemoteImage src={p.thumbnail} alt={p.productName} className="aspect-square w-full rounded bg-white" />
                         <p className="mt-1 line-clamp-2 text-xs">{p.productName}</p>
                         <p className="text-xs font-semibold text-primary">{formatPrice(p.finalPrice)}</p>
                       </Link>
@@ -189,7 +207,7 @@ export function ChatWidget() {
               maxLength={1000}
               placeholder="Nhập câu hỏi…"
               aria-label="Tin nhắn"
-              className="flex-1 rounded-lg border border-border bg-white px-3 py-2 text-sm outline-none focus:border-primary"
+              className="flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
             />
             <button
               type="submit"

@@ -4,11 +4,12 @@ import { useState } from "react";
 import { MAX_COMPARE, toCompareItem } from "@/lib/compare";
 import type { Product } from "@/lib/catalog";
 import { useCompare } from "@/lib/compare-context";
+import { useHydrated } from "@/lib/use-hydrated";
 
 export function CompareButton({ product, variant = "icon" }: { product: Product; variant?: "icon" | "full" }) {
   const { has, add, remove } = useCompare();
   const [full, setFull] = useState(false);
-  const active = has(product.id);
+  const active = useHydrated() && has(product.id);
 
   function onClick(e: React.MouseEvent) {
     // The card is a link: do not open the product page

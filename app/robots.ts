@@ -17,6 +17,8 @@ export default function robots(): MetadataRoute.Robots {
         "/cart",
         "/checkout",
         "/orders",
+        "/returns",
+        "/stock-alerts",
         "/wishlist",
         "/payment/",
         "/build/", // saved builds (/build/123); /build and /build/recommend are allowed below

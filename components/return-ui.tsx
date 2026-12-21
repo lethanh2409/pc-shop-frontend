@@ -122,7 +122,7 @@ export function ReturnDescription({ request: r }: { request: ReturnRequest }) {
         <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-5">
           {r.imageUrls.map((url, i) => (
             <a key={url} href={url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-lg border border-border bg-white">
-              <RemoteImage src={url} alt={`Ảnh minh hoạ ${i + 1}`} className="aspect-square w-full" />
+              <RemoteImage src={url} alt={`Ảnh minh hoạ ${i + 1}`} sizes="128px" className="aspect-square w-full" />
             </a>
           ))}
         </div>

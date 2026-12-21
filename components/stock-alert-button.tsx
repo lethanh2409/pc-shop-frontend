@@ -6,12 +6,16 @@ import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { stockAlertApi } from "@/lib/stock-alert";
 import { useAsync } from "@/lib/use-async";
+import { useHydrated } from "@/lib/use-hydrated";
 import { ResendVerificationButton } from "./email-verify-banner";
 import { Alert, Button } from "./ui";
 
 /** "Báo khi có hàng" for an out-of-stock product. */
 export function StockAlertButton({ productId, onBackInStock }: { productId: number; onBackInStock: () => void }) {
-  const { status, user } = useAuth();
+  const auth = useAuth();
+  // The product page is rendered on the server, where the session is unknown.
+  const status = useHydrated() ? auth.status : "loading";
+  const { user } = auth;
   const router = useRouter();
   const signedIn = status === "authenticated";
   const check = useAsync(signedIn ? `stock-alert:${user?.username}:${productId}` : null, () => stockAlertApi.isSubscribed(productId));
