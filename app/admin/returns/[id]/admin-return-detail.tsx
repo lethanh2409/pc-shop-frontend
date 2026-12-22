@@ -143,12 +143,12 @@ function Process({
     setError(null);
     try {
       await action();
+      // Stays busy: this step is over, and its form is replaced once the request is loaded again.
       onDone(kind === "next" ? step.next : "REJECTED");
     } catch (err) {
+      setBusy(null);
       if (err instanceof ApiError && err.status === 409) onConflict(err.message);
       else setError((err as Error).message);
-    } finally {
-      setBusy(null);
     }
   }
 
@@ -193,7 +193,7 @@ function Process({
   }
 
   return (
-    <section className="mb-6 space-y-4 rounded-xl border border-primary/30 bg-primary/5 p-5">
+    <fieldset disabled={busy !== null} className="mb-6 min-w-0 space-y-4 rounded-xl border border-primary/30 bg-primary/5 p-5">
       <h2 className="font-semibold">Xử lý yêu cầu</h2>
       {error && <Alert>{error}</Alert>}
 
@@ -244,13 +244,13 @@ function Process({
         hint={step.hint}
       />
       <div className="flex flex-wrap gap-3">
-        <Button onClick={next} loading={busy === "next"} disabled={busy !== null}>
+        <Button onClick={next} loading={busy === "next"}>
           {step.label}
         </Button>
-        <Button variant="outline" onClick={reject} loading={busy === "reject"} disabled={busy !== null} className="text-danger">
+        <Button variant="outline" onClick={reject} loading={busy === "reject"} className="text-danger">
           Từ chối
         </Button>
       </div>
-    </section>
+    </fieldset>
   );
 }

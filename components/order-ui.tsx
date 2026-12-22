@@ -57,7 +57,7 @@ export function OrderProgress({ order }: { order: Order }) {
               />
             )}
             <span
-              className={`relative grid h-8 w-8 place-items-center rounded-full text-sm font-bold ${
+              className={`relative z-10 grid h-8 w-8 place-items-center rounded-full text-sm font-bold ${
                 done ? "bg-primary text-primary-foreground" : "border-2 border-border bg-surface text-muted"
               }`}
             >

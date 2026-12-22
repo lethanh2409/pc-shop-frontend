@@ -2,6 +2,9 @@ import { api, ApiError } from "./api";
 
 export type UploadPurpose = "PRODUCT" | "BRAND" | "CATEGORY" | "BANNER" | "REVIEW" | "RETURN";
 
+/** Customers cannot fix the server or find an image URL it accepts: they only hear that photos are optional. */
+export const isCustomerUpload = (purpose: UploadPurpose) => purpose === "REVIEW" || purpose === "RETURN";
+
 interface Signature {
   uploadUrl: string;
   apiKey: string;
@@ -28,7 +31,11 @@ export async function uploadImage(file: File, purpose: UploadPurpose): Promise<s
     sig = await api<Signature>("/uploads/signatures", { method: "POST", body: { purpose }, auth: true });
   } catch (err) {
     if (err instanceof ApiError && err.status === 503)
-      throw new Error("Máy chủ chưa cấu hình upload ảnh (Cloudinary). Hãy dán URL ảnh Cloudinary thay thế.");
+      throw new Error(
+        isCustomerUpload(purpose)
+          ? "Shop tạm thời chưa nhận được ảnh. Bạn vẫn gửi được mà không cần ảnh."
+          : "Máy chủ chưa cấu hình upload ảnh (Cloudinary). Hãy dán URL ảnh Cloudinary thay thế.",
+      );
     throw err;
   }
 

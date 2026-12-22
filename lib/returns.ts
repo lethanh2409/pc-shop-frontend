@@ -1,4 +1,4 @@
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import { qs } from "./catalog";
 import { parseShopTime } from "./flash-sale";
 import type { Order } from "./shop";
@@ -101,6 +101,11 @@ export interface ReturnRequest {
   history: ReturnHistory[];
 }
 
+/** Money due to the customer; null for an exchange, a repair, and a refused or cancelled request. */
+export function refundOf(r: Pick<ReturnRequest, "type" | "status" | "refundAmount">): number | null {
+  return r.type === "REFUND" && r.status !== "REJECTED" && r.status !== "CANCELLED" ? r.refundAmount : null;
+}
+
 export interface ReturnInput {
   type: ReturnType;
   reason: ReturnReason;
@@ -164,17 +169,43 @@ const page = async (path: string): Promise<Page<ReturnRequest>> => {
   return { ...p, content: p.content.map(normalizeReturn) };
 };
 
-const step = (id: number, action: string, body?: unknown) =>
-  api<unknown>(`/admin/returns/${id}/${action}`, { method: "POST", body, auth: true });
+const statusName = (s: string) => `“${RETURN_STATUS[s as ReturnStatus]?.label ?? s}”`;
+
+/**
+ * The backend explains a refusal in English. These are the ones people can run
+ * into on the return screens; any other message is kept as it is.
+ */
+export function returnErrorText(message: string): string {
+  let m = message.match(/^(.+): (\d+) unit\(s\) can still be returned/);
+  if (m) return m[2] === "0" ? `“${m[1]}” đã được hoàn tiền hoặc đang có yêu cầu khác.` : `“${m[1]}” chỉ còn ${m[2]} sản phẩm đổi trả được.`;
+
+  m = message.match(/^The time to request a (\w+) for this order ended on (\d+)-(\d+)-(\d+)/);
+  if (m) return `Đơn này đã hết hạn “${RETURN_TYPE[m[1] as ReturnType]?.label ?? m[1]}” từ ngày ${m[4]}/${m[3]}/${m[2]}.`;
+
+  m = message.match(/^Cannot change return status from (\w+) to (\w+)/);
+  if (m) return `Yêu cầu đang ở trạng thái ${statusName(m[1])}, không chuyển sang ${statusName(m[2])} được.`;
+
+  m = message.match(/^Not enough stock: (.+)$/);
+  if (m) return `Không đủ hàng trong kho: ${m[1].replace(/available (\d+), requested (\d+)/g, "còn $1, cần $2")}.`;
+
+  return message;
+}
+
+const post = (path: string, body?: unknown) =>
+  api<unknown>(path, { method: "POST", body, auth: true }).catch((err: unknown) => {
+    if (err instanceof ApiError) err.message = returnErrorText(err.message);
+    throw err;
+  });
+
+const step = (id: number, action: string, body?: unknown) => post(`/admin/returns/${id}/${action}`, body);
 
 // ---- api -------------------------------------------------------------------
 
 export const returnApi = {
-  create: async (orderId: number, body: ReturnInput) =>
-    normalizeReturn(await api<unknown>(`/orders/${orderId}/returns`, { method: "POST", body, auth: true })),
+  create: async (orderId: number, body: ReturnInput) => normalizeReturn(await post(`/orders/${orderId}/returns`, body)),
   mine: (p: number, size = 10) => page(`/returns${qs({ page: p, size })}`),
   mineById: async (id: number | string) => normalizeReturn(await api<unknown>(`/returns/${id}`, { auth: true })),
-  cancelMine: (id: number) => api<unknown>(`/returns/${id}/cancel`, { method: "POST", auth: true }),
+  cancelMine: (id: number) => post(`/returns/${id}/cancel`),
 
   /** Oldest first: a work queue. */
   searchAdmin: (q: { status?: string; type?: string; orderId?: string; page: number; size?: number }) =>

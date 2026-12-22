@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { formatPrice, qs } from "@/lib/catalog";
-import { RETURN_REASON, RETURN_STATUS, RETURN_TYPE, RETURN_TYPES, returnApi } from "@/lib/returns";
+import { refundOf, RETURN_REASON, RETURN_STATUS, RETURN_TYPE, RETURN_TYPES, returnApi } from "@/lib/returns";
 import type { ReturnStatus } from "@/lib/returns";
 import { formatDateTime } from "@/lib/shop";
 import { useAsync } from "@/lib/use-async";
@@ -117,7 +117,7 @@ export function ReturnsManager() {
                 <Td>{RETURN_REASON[r.reason] ?? r.reason}</Td>
                 <Td className="text-right tabular-nums">{r.unitCount}</Td>
                 <Td className="whitespace-nowrap text-right font-semibold tabular-nums">
-                  {r.type === "REFUND" && r.refundAmount !== null ? formatPrice(r.refundAmount) : "—"}
+                  {refundOf(r) !== null ? formatPrice(refundOf(r)!) : "—"}
                 </Td>
                 <Td className="whitespace-nowrap text-muted">{formatDateTime(r.createdAt)}</Td>
                 <Td>

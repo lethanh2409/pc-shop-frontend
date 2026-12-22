@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatPrice } from "@/lib/catalog";
-import { RETURN_FLOW, RETURN_REASON, RETURN_STATUS, RETURN_TYPE } from "@/lib/returns";
+import { refundOf, RETURN_FLOW, RETURN_REASON, RETURN_STATUS, RETURN_TYPE } from "@/lib/returns";
 import type { ReturnRequest, ReturnStatus } from "@/lib/returns";
 import { formatDateTime, PAYMENT_METHOD } from "@/lib/shop";
 import { RemoteImage } from "./ui";
@@ -41,7 +41,7 @@ export function ReturnProgress({ request: r }: { request: ReturnRequest }) {
               <span aria-hidden className={`absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 ${done ? "bg-primary" : "bg-border"}`} />
             )}
             <span
-              className={`relative grid h-8 w-8 place-items-center rounded-full text-sm font-bold ${
+              className={`relative z-10 grid h-8 w-8 place-items-center rounded-full text-sm font-bold ${
                 done ? "bg-primary text-primary-foreground" : "border-2 border-border bg-surface text-muted"
               }`}
             >
@@ -84,6 +84,7 @@ export function ReturnItems({ request: r, linkProducts }: { request: ReturnReque
 }
 
 export function ReturnInfo({ request: r }: { request: ReturnRequest }) {
+  const refund = refundOf(r);
   const rows: [string, string | null | undefined][] = [
     ["Yêu cầu", RETURN_TYPE[r.type]?.label ?? r.type],
     ["Lý do", RETURN_REASON[r.reason] ?? r.reason],
@@ -102,14 +103,14 @@ export function ReturnInfo({ request: r }: { request: ReturnRequest }) {
               </div>
             ),
         )}
-        {r.type === "REFUND" && r.refundAmount !== null && (
+        {refund !== null && (
           <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3">
             <dt className="font-semibold">{r.status === "COMPLETED" ? "Số tiền hoàn" : "Dự kiến hoàn"}</dt>
-            <dd className="text-xl font-extrabold text-primary tabular-nums">{formatPrice(r.refundAmount)}</dd>
+            <dd className="text-xl font-extrabold text-primary tabular-nums">{formatPrice(refund)}</dd>
           </div>
         )}
       </dl>
-      {r.type === "REFUND" && <p className="mt-2 text-xs text-muted">Đã trừ phần mã giảm giá và phí (nếu có), không gồm phí vận chuyển.</p>}
+      {refund !== null && <p className="mt-2 text-xs text-muted">Đã trừ phần mã giảm giá và phí (nếu có), không gồm phí vận chuyển.</p>}
     </>
   );
 }
