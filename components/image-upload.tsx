@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ACCEPT_ATTR, uploadImage } from "@/lib/upload";
+import { ACCEPT_ATTR, isCustomerUpload, uploadImage } from "@/lib/upload";
 import type { UploadPurpose } from "@/lib/upload";
 import { RemoteImage, Spinner } from "./ui";
 
@@ -30,7 +30,7 @@ function UrlPaste({ onAdd, disabled }: { onAdd: (url: string) => void; disabled?
   const [value, setValue] = useState("");
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-muted underline hover:text-foreground">
+      <button type="button" onClick={() => setOpen(true)} className="self-start text-xs font-medium text-muted underline hover:text-foreground">
         hoặc dán URL ảnh
       </button>
     );
@@ -186,7 +186,7 @@ export function ImageListInput({
           </button>
         )}
       </div>
-      {room > 0 && <UrlPaste onAdd={(u) => onChange([...value, u])} disabled={up.busy} />}
+      {room > 0 && !isCustomerUpload(purpose) && <UrlPaste onAdd={(u) => onChange([...value, u])} disabled={up.busy} />}
       <input
         ref={input}
         type="file"

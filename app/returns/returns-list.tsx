@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { formatPrice } from "@/lib/catalog";
-import { RETURN_REASON, RETURN_TYPE, returnApi } from "@/lib/returns";
+import { refundOf, RETURN_REASON, RETURN_TYPE, returnApi } from "@/lib/returns";
 import { formatDateTime } from "@/lib/shop";
 import { useAsync } from "@/lib/use-async";
 import { ReturnStatusBadge } from "@/components/return-ui";
@@ -50,9 +50,7 @@ export function ReturnsList() {
                 <span>
                   Đơn #{r.orderId} · {r.unitCount} sản phẩm · {RETURN_REASON[r.reason] ?? r.reason} · {formatDateTime(r.createdAt)}
                 </span>
-                {r.type === "REFUND" && r.refundAmount !== null && (
-                  <b className="text-base text-primary tabular-nums">{formatPrice(r.refundAmount)}</b>
-                )}
+                {refundOf(r) !== null && <b className="text-base text-primary tabular-nums">{formatPrice(refundOf(r)!)}</b>}
               </div>
             </Link>
           </li>

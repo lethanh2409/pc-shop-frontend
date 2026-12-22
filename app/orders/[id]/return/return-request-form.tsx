@@ -25,13 +25,28 @@ import { Alert, Button, Field, RemoteImage, SelectField, Spinner, TextareaField 
 
 export function ReturnRequestForm() {
   const { id } = useParams<{ id: string }>();
-  const { data: order, error } = useAsync(`return-order:${id}`, () => orderApi.mineById(id));
+  const { data: order, error, loading } = useAsync(`return-order:${id}`, () =>
+    orderApi.mineById(id).catch((err) => {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }),
+  );
 
   if (error) return <Alert>{error}</Alert>;
-  if (!order) {
+  if (loading && !order) {
     return (
       <div className="grid min-h-[40vh] place-items-center text-muted">
         <Spinner className="h-6 w-6" />
+      </div>
+    );
+  }
+  if (!order) {
+    return (
+      <div className="py-20 text-center">
+        <h1 className="text-xl font-bold">Không tìm thấy đơn hàng</h1>
+        <Link href="/orders" className="mt-4 inline-block font-semibold text-primary hover:underline">
+          ← Đơn hàng của tôi
+        </Link>
       </div>
     );
   }
@@ -68,7 +83,11 @@ function Form({ order }: { order: Order }) {
     if (!RETURN_TYPE[t].reasons.includes(reason)) setReason(RETURN_TYPE[t].reasons[0]);
   }
 
+  /** A field that was just corrected must not keep its old error until the next submit. */
+  const clearError = (field: string) => setErrors((e) => ({ ...e, [field]: "" }));
+
   function toggle(id: number, on: boolean) {
+    clearError("items");
     setQty((q) => {
       const next = { ...q };
       if (on) next[id] = 1;
@@ -198,7 +217,10 @@ function Form({ order }: { order: Order }) {
           rows={4}
           maxLength={MAX_RETURN_DESCRIPTION}
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            clearError("description");
+          }}
           error={errors.description}
           placeholder="vd: Máy không lên hình, đã thử đổi dây cáp"
         />
@@ -210,7 +232,10 @@ function Form({ order }: { order: Order }) {
             required
             maxLength={255}
             value={account}
-            onChange={(e) => setAccount(e.target.value)}
+            onChange={(e) => {
+              setAccount(e.target.value);
+              clearError("refundAccount");
+            }}
             error={errors.refundAccount}
             placeholder="Ngân hàng, số tài khoản, tên chủ tài khoản"
           />
