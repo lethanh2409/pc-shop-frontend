@@ -52,6 +52,8 @@ export const PAYMENT_STATUS: Record<string, { label: string; className: string }
   PENDING: { label: "Chưa thanh toán", className: "bg-amber-500/15 text-amber-600 dark:text-amber-400" },
   PAID: { label: "Đã thanh toán", className: "bg-success/15 text-success" },
   FAILED: { label: "Thanh toán lỗi", className: "bg-danger/15 text-danger" },
+  /** Paid order was cancelled: the shop still owes the customer. */
+  REFUND_PENDING: { label: "Chờ hoàn tiền", className: "bg-amber-500/15 text-amber-600 dark:text-amber-400" },
   REFUNDED: { label: "Đã hoàn tiền", className: "bg-violet-500/15 text-violet-600 dark:text-violet-400" },
 };
 
@@ -127,7 +129,29 @@ export interface Cart {
   hasUnavailableItems: boolean;
 }
 
+export type Carrier = "GHN" | "GHTK" | "VIETTEL_POST" | "JT_EXPRESS" | "EMS";
+
+export const CARRIERS: { value: Carrier; label: string }[] = [
+  { value: "GHN", label: "Giao Hàng Nhanh (GHN)" },
+  { value: "GHTK", label: "Giao Hàng Tiết Kiệm (GHTK)" },
+  { value: "VIETTEL_POST", label: "Viettel Post" },
+  { value: "JT_EXPRESS", label: "J&T Express" },
+  { value: "EMS", label: "EMS" },
+];
+
+/** 5–50 characters: letters, digits, dot, dash, underscore. */
+export const TRACKING_RE = /^[A-Za-z0-9._-]{5,50}$/;
+
+export interface Shipment {
+  carrier: Carrier;
+  carrierName: string;
+  trackingCode: string;
+  trackingUrl?: string | null;
+}
+
 export interface OrderItem {
+  /** Order line id (return requests refer to it, not to productId). */
+  id?: number;
   productId?: number;
   productName: string;
   slug?: string;
@@ -168,6 +192,8 @@ export interface Order {
   total: number;
   itemCount?: number;
   createdAt?: string;
+  /** Null until the shop enters a tracking code. */
+  shipment: Shipment | null;
   items: OrderItem[];
   history: OrderHistory[];
 }
@@ -293,6 +319,7 @@ function normalizeOrderItem(i: any): OrderItem {
   const unitPrice = num(i.unitPrice ?? i.price ?? i.priceAtPurchase) ?? 0;
   const quantity = num(i.quantity) ?? 1;
   return {
+    id: num(i.id),
     productId: num(i.productId ?? i.product?.id),
     productName: i.productName ?? i.product?.productName ?? "",
     slug: i.slug ?? i.productSlug ?? i.product?.slug,
@@ -341,6 +368,7 @@ export function normalizeOrder(o: any): Order {
     total: num(o.totalPrice ?? o.total ?? o.totalAmount ?? o.grandTotal) ?? subtotal - discountAmount + shippingFee,
     itemCount: num(o.itemCount ?? o.totalQuantity) ?? (items.length ? items.reduce((s: number, i: OrderItem) => s + i.quantity, 0) : undefined),
     createdAt: o.createdAt ?? o.orderDate,
+    shipment: o.shipment?.trackingCode ? o.shipment : null,
     items,
     history,
   };
@@ -414,6 +442,11 @@ export const orderApi = {
       body: { status, ...(note ? { note } : {}) },
       auth: true,
     }),
+  /** Sends the whole pair; only while CONFIRMED / SHIPPING. Setting it while SHIPPING emails the customer again. */
+  setShipment: (id: number, carrier: Carrier, trackingCode: string) =>
+    api<unknown>(`/admin/orders/${id}/shipment`, { method: "PUT", body: { carrier, trackingCode }, auth: true }),
+  /** Works in any order status, so a wrong code never blocks its real order. */
+  removeShipment: (id: number) => api<void>(`/admin/orders/${id}/shipment`, { method: "DELETE", auth: true }),
 };
 
 const gatewayPath = (m: OnlineMethod) => m.toLowerCase();

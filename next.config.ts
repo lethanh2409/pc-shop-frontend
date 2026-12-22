@@ -5,11 +5,18 @@ import type { NextConfig } from "next";
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:2409";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Docker: `next build` copies only the files the server needs into .next/standalone
+  // (a ~150 MB image instead of shipping all of node_modules)
+  output: "standalone",
   experimental: {
     agentFeedback: true,
   },
   cacheComponents: true,
+  images: {
+    // Cloudinary resizes product photos on its CDN; see lib/image-loader.ts.
+    loader: "custom",
+    loaderFile: "./lib/image-loader.ts",
+  },
   partialPrefetching: true,
   async rewrites() {
     return [

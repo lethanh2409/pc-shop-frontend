@@ -1,6 +1,6 @@
 import { api, ApiError } from "./api";
 
-export type UploadPurpose = "PRODUCT" | "BRAND" | "CATEGORY" | "BANNER" | "REVIEW";
+export type UploadPurpose = "PRODUCT" | "BRAND" | "CATEGORY" | "BANNER" | "REVIEW" | "RETURN";
 
 interface Signature {
   uploadUrl: string;

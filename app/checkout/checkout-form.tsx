@@ -122,6 +122,7 @@ export function CheckoutForm() {
               <>
                 <p className="text-sm text-muted">Bạn chưa có địa chỉ nào. Thêm địa chỉ để giao hàng (được lưu vào sổ địa chỉ).</p>
                 <AddressForm
+                  embedded
                   defaults={{ receiverName: user?.fullName ?? "", phone: user?.phone ?? "" }}
                   onSaved={(a) => {
                     setChosenId(a.id);

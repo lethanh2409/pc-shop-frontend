@@ -13,7 +13,7 @@ import { PageHeader } from "../admin-shell";
 import { Table, Td, Th } from "../table";
 
 const TABS: ("" | OrderStatus)[] = ["", "NEW", "CONFIRMED", "SHIPPING", "COMPLETED", "CANCELLED"];
-const PAY_STATUSES = ["PENDING", "PAID", "FAILED", "REFUNDED"];
+const PAY_STATUSES = ["PENDING", "PAID", "FAILED", "REFUND_PENDING", "REFUNDED"];
 const PAY_METHODS = [
   ["COD", "COD"],
   ["VNPAY", "VNPay"],
@@ -100,7 +100,7 @@ export function OrdersManager() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               maxLength={100}
-              placeholder="Mã đơn (#53), tên/SĐT người nhận, username, email…"
+              placeholder="Mã đơn (#53), tên/SĐT người nhận, mã vận đơn, email…"
               aria-label="Tìm đơn hàng"
               className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-primary"
             />
@@ -200,6 +200,13 @@ export function OrdersManager() {
                 </Td>
                 <Td>
                   <OrderStatusBadge status={o.status} />
+                  {o.shipment ? (
+                    <p className="mt-1 whitespace-nowrap text-xs text-muted">
+                      {o.shipment.carrierName} · <span className="font-mono">{o.shipment.trackingCode}</span>
+                    </p>
+                  ) : (
+                    o.status === "SHIPPING" && <p className="mt-1 whitespace-nowrap text-xs font-semibold text-amber-600 dark:text-amber-400">Chưa có mã vận đơn</p>
+                  )}
                 </Td>
                 <Td className="text-right">
                   <Link

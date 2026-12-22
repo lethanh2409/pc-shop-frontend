@@ -68,7 +68,9 @@ export function AccountView() {
         {[
           ["/orders", "Đơn hàng của tôi"],
           ["/account/addresses", "Sổ địa chỉ"],
+          ["/returns", "Đổi trả & bảo hành"],
           ["/wishlist", "Sản phẩm yêu thích"],
+          ["/stock-alerts", "Chờ hàng về"],
         ].map(([href, label]) => (
           <Link
             key={href}

@@ -166,6 +166,12 @@ export function Dashboard() {
       </div>
       <p className="mt-2 text-xs text-muted">
         Doanh thu tính theo đơn <b>hoàn thành</b> trong kỳ (theo ngày hoàn tất), đã trừ giảm giá và gồm phí vận chuyển.
+        {s && s.refunds !== null && (
+          <>
+            {" "}
+            Đã hoàn cho khách trong kỳ (đổi trả): <b>{formatPrice(s.refunds)}</b>.
+          </>
+        )}
       </p>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">

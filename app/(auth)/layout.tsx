@@ -1,3 +1,10 @@
+import type { Metadata } from "next";
+
+// Login, register, password reset: useful pages, but not search results.
+export const metadata: Metadata = {
+  robots: { index: false, follow: true },
+};
+
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="mx-auto grid max-w-5xl items-stretch gap-0 px-4 py-10 md:grid-cols-2 md:py-16">

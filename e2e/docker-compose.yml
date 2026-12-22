@@ -1,0 +1,83 @@
+# Full stack for the Playwright E2E tests: MySQL + backend (dev seed) + fake LLM + frontend.
+#
+#   BACKEND_DIR=../../PC-shop/pc-shop-backend docker compose -f e2e/docker-compose.yml up -d --build --wait
+#   npx playwright test
+#
+# BACKEND_DIR = the pc-shop-backend folder of a checkout of the backend repo, relative to this file.
+# CI checks the backend out into ./backend of the workspace, which is the default below.
+name: pc-shop-e2e
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: pc_store
+      TZ: Asia/Ho_Chi_Minh
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    # Data in RAM: faster, and every `up` starts from a clean database + fresh seed
+    tmpfs: [/var/lib/mysql]
+    ports: ["3306:3306"]
+    healthcheck:
+      # A real query over TCP: "mysqladmin ping" already succeeds while the entrypoint's temporary
+      # init server is up, and the backend would then hit the restart in between
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -uroot -proot -e 'SELECT 1' pc_store"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  mock-llm:
+    image: node:22-alpine
+    command: ["node", "/mock/server.mjs"]
+    volumes:
+      - ./mock-llm:/mock:ro
+    ports: ["4010:4010"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4010/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ${BACKEND_DIR:-../backend/pc-shop-backend}
+    restart: on-failure:3
+    depends_on:
+      mysql: { condition: service_healthy }
+      mock-llm: { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:mysql://mysql:3306/pc_store
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      # Throwaway value for tests only (base64 of 32 bytes)
+      JWT_SECRET: ZTJlLW9ubHktand0LXNlY3JldC1ub3QtZm9yLXByb2R1Y3Rpb24h
+      TZ: Asia/Ho_Chi_Minh
+      FRONTEND_URL: http://localhost:3000
+      CHAT_API_KEY: mock-key
+      CHAT_BASE_URL: http://mock-llm:4010/v1
+      CHAT_MODEL: mock-llm
+      CHAT_EMBEDDING_MODEL: ""
+      SPRING_JPA_SHOW_SQL: "false"
+      # The tests log in many times from one IP; the per-IP login limit would answer 429
+      APP_RATE_LIMIT_ENABLED: "false"
+    ports: ["2409:2409"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/2409 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 30
+
+  frontend:
+    build:
+      context: ..
+      args:
+        BACKEND_URL: http://backend:2409
+    depends_on:
+      backend: { condition: service_healthy }
+    ports: ["3000:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/v1/categories"]
+      interval: 3s
+      timeout: 5s
+      retries: 20

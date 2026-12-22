@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -237,14 +238,26 @@ export function EmptyState({ children }: { children: ReactNode }) {
 }
 
 /** Image from an arbitrary admin-entered URL, with a neutral placeholder. */
+/**
+ * Remote (Cloudinary) image through next/image: responsive `srcset` sized by
+ * `sizes`, lazy by default, resized/re-encoded by lib/image-loader.
+ * `width`/`height` only give the browser an aspect ratio to reserve space
+ * (no layout shift); the CSS classes still decide the rendered size.
+ */
 export function RemoteImage({
   src,
   alt,
   className = "",
+  sizes = "96px",
+  priority = false,
 }: {
   src?: string | null;
   alt: string;
   className?: string;
+  /** Rendered width per breakpoint, e.g. "(min-width: 768px) 50vw, 100vw". Picks the srcset candidate. */
+  sizes?: string;
+  /** Above-the-fold / LCP image: load eagerly with high fetch priority. */
+  priority?: boolean;
 }) {
   if (!src) {
     return (
@@ -257,6 +270,17 @@ export function RemoteImage({
       </div>
     );
   }
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={alt} loading="lazy" className={`object-contain ${className}`} />;
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      width={800}
+      height={800}
+      sizes={sizes}
+      // blob: previews (image upload) cannot go through a loader
+      unoptimized={src.startsWith("blob:") || src.startsWith("data:")}
+      {...(priority ? { loading: "eager" as const, fetchPriority: "high" as const } : {})}
+      className={`object-contain ${className}`}
+    />
+  );
 }

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { authFlowApi, RESEND_COOLDOWN_S } from "@/lib/auth-flows";
+import { useHydrated } from "@/lib/use-hydrated";
 import { Button } from "./ui";
 
 const DISMISS_KEY = "pcshop.verifyBannerDismissed";
@@ -75,6 +76,7 @@ export function ResendVerificationButton({ compact = false }: { compact?: boolea
 export function EmailVerifyBanner() {
   const { status, user } = useAuth();
   const pathname = usePathname();
+  const hydrated = useHydrated();
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
@@ -86,7 +88,7 @@ export function EmailVerifyBanner() {
     }
   }, []);
 
-  if (status !== "authenticated" || user?.emailVerified !== false || dismissed) return null;
+  if (!hydrated || status !== "authenticated" || user?.emailVerified !== false || dismissed) return null;
   if (pathname.startsWith("/admin") || pathname.startsWith("/verify-email")) return null;
 
   return (

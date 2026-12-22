@@ -1,0 +1,31 @@
+# CI: lint, type-check and build on every pull request and push to main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      # Unit tests (Vitest) once the repo has a "test" script; skipped until then
+      - run: npm run test --if-present
+      # `next build` also generates the route types (LayoutProps, PageProps) and type-checks
+      - run: npm run build

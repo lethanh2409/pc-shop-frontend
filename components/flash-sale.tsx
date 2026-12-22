@@ -54,11 +54,15 @@ export function Countdown({
   }`;
   const parts = d > 0 ? [`${d}n`, pad(h), pad(m), pad(s)] : [pad(h), pad(m), pad(s)];
   return (
-    <span className="inline-flex items-center gap-1" role="timer" aria-label={`Còn ${d ? `${d} ngày ` : ""}${h} giờ ${m} phút ${s} giây`}>
+    // The server renders a few ms earlier than the browser hydrates, so the
+    // digits can differ by a second: expected, not a hydration bug.
+    <span className="inline-flex items-center gap-1" role="timer" suppressHydrationWarning aria-label={`Còn ${d ? `${d} ngày ` : ""}${h} giờ ${m} phút ${s} giây`}>
       {parts.map((p, i) => (
         <span key={i} className="inline-flex items-center gap-1">
           {i > 0 && <span className={`font-bold ${tone === "dark" ? "text-foreground" : "text-white"}`}>:</span>}
-          <span className={`${box} text-center`}>{p}</span>
+          <span className={`${box} text-center`} suppressHydrationWarning>
+            {p}
+          </span>
         </span>
       ))}
     </span>
@@ -94,6 +98,7 @@ export function FlashSaleCard({ item, upcoming }: { item: FlashSaleItem; upcomin
     >
       <div className="relative bg-white p-4">
         <RemoteImage
+          sizes="(min-width: 1280px) 256px, (min-width: 640px) 30vw, 45vw"
           src={p.thumbnail}
           alt={p.productName}
           className={`aspect-square w-full transition group-hover:scale-105 ${soldOut ? "opacity-50" : ""}`}

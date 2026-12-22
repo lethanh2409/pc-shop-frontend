@@ -14,7 +14,12 @@ export function OrdersList() {
 
   return (
     <>
-      <h1 className="mb-5 text-2xl font-bold tracking-tight">Đơn hàng của tôi</h1>
+      <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-bold tracking-tight">Đơn hàng của tôi</h1>
+        <Link href="/returns" className="text-sm font-semibold text-primary hover:underline">
+          Đổi trả & bảo hành →
+        </Link>
+      </div>
       {error && <Alert>{error}</Alert>}
       {!data && loading && (
         <div className="space-y-3">
@@ -42,10 +47,15 @@ export function OrdersList() {
                 <div>
                   <p className="font-semibold">Đơn {o.code}</p>
                   <p className="text-sm text-muted">{formatDateTime(o.createdAt)}</p>
+                  {o.shipment && (
+                    <p className="text-sm text-muted">
+                      {o.shipment.carrierName}: <span className="font-mono font-medium text-foreground">{o.shipment.trackingCode}</span>
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {/* List rows carry no paymentMethod, so PENDING is ambiguous (COD vs online) — only show clear states. */}
-                  {(o.paymentStatus === "PAID" || o.paymentStatus === "FAILED" || o.paymentStatus === "REFUNDED") && (
+                  {/* PENDING is ambiguous (COD vs online) — only show clear states. */}
+                  {o.paymentStatus && ["PAID", "FAILED", "REFUND_PENDING", "REFUNDED"].includes(o.paymentStatus) && (
                     <PaymentStatusBadge status={o.paymentStatus} />
                   )}
                   <OrderStatusBadge status={o.status} />

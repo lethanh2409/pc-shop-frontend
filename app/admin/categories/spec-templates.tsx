@@ -47,6 +47,7 @@ export function SpecTemplates({ categoryId }: { categoryId: number }) {
       <p className="text-sm text-muted">
         Sản phẩm thuộc danh mục này chỉ được nhập các thông số khai báo ở đây. Đánh dấu{" "}
         <b className="text-foreground">Tương thích</b> cho thông số dùng để so khớp khi build PC (vd: socket).
+        Thông số kiểu <b className="text-foreground">Số</b> và <b className="text-foreground">Lựa chọn</b> tự thành bộ lọc ở trang sản phẩm; kiểu Chữ thì không.
       </p>
       {(error || actionError) && <Alert>{error ?? actionError}</Alert>}
 
