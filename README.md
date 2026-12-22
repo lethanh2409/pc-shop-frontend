@@ -26,6 +26,8 @@ and ask an AI assistant; admins run the shop from a dashboard.
 - Product compare: up to 4 products side by side, "only show differences", cheapest highlighted *(PR #3)*
 - Cart, coupons, saved addresses, checkout with COD, VNPay or MoMo, payment result pages
 - Orders: history, detail with a status progress bar, cancel, review after delivery
+- Returns and warranty: from a completed order, request a refund (within 7 days), an exchange (30 days)
+  or a repair (36 months) with photos, follow its status, cancel it until the shop receives the goods
 - Wishlist (the backend emails you when a wishlisted product drops in price)
 - AI chat widget: ask for parts or a build in plain Vietnamese, answers link to real products *(PR #2)*
 
@@ -43,6 +45,8 @@ and ask an AI assistant; admins run the shop from a dashboard.
 - Admin CRUD for products (with direct image upload to Cloudinary), categories, brands, banners,
   coupons, flash sales, compatibility rules; orders with filters and status updates; inventory with
   stock history; users (ban / unban)
+- Returns: approve or reject with a message to the customer, receive the goods, then complete with the
+  quantities to restock and the refund amount; a list of VNPay and MoMo refunds still to be paid by hand
 
 ## Screenshots
 
@@ -122,7 +126,7 @@ can log in as `admin` or `customer` (password `Password@123`).
 ## Project structure
 
 ```
-app/            routes (App Router): products, build, cart, checkout, orders, account, (auth), admin, ...
+app/            routes (App Router): products, build, cart, checkout, orders, returns, account, (auth), admin, ...
 components/     shared UI: header, product card, reviews, builder/, online payment, ...
 lib/            API client and auth, typed endpoint helpers, React contexts (cart, wishlist, ...)
 public/         static assets
