@@ -66,6 +66,10 @@ and ask an AI assistant; admins run the shop from a dashboard.
 |---|---|
 | ![Admin dashboard](docs/images/admin-dashboard.jpg) | ![Admin orders](docs/images/admin-orders.jpg) |
 
+| Return request | Admin return handling |
+|---|---|
+| ![Return request](docs/images/return-detail.jpg) | ![Admin return handling](docs/images/admin-return.jpg) |
+
 <details>
 <summary>More screenshots</summary>
 
